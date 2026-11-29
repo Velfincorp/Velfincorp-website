@@ -172,8 +172,13 @@
                 penalty = missed * perPenalty;
             }
             const baseDue = (delayDays > 0 && shortfall > 0) ? shortfall : (emi > 0 ? emi : remaining);
-            const payNow = Math.round(Math.min(baseDue, remaining) * 100) / 100;
-            return { emi, tenure, total, paid, remaining, paidInst, state, label, color, dueDate, delayDays, payNow, missed, shortfall, penalty, lateFeePaid };
+            // late fee still to pay (same rule as the phone-lock screen): the amount to pay = EMI + late fee
+            let lateDue = 0;
+            if (loan.status !== 'CLOSED' && window.VFC_COLLECTION) {
+                try { lateDue = window.VFC_COLLECTION.lateFeeStatus(loan, loanPayments, parseFlexibleDate(new Date())).outstanding; } catch (e) { lateDue = 0; }
+            }
+            const payNow = Math.round((Math.min(baseDue, remaining) + lateDue) * 100) / 100;
+            return { emi, tenure, total, paid, remaining, paidInst, state, label, color, dueDate, delayDays, payNow, missed, shortfall, penalty, lateFeePaid, lateDue };
         }
 
         function renderLoanCard(loan, loanPayments, multiNames) {
@@ -198,8 +203,9 @@
                         <h4><i class="fas fa-shield-alt"></i> ${late ? 'Overdue EMI' : 'Next EMI'}</h4>
                         <p>Installment ${s.paidInst + 1} of ${s.tenure} &nbsp;|&nbsp; Due date: <strong>${formatIndianDate(s.dueDate)}</strong>
                            ${late ? `<br><span style="color:#C53030; font-weight:800;">${s.delayDays} day${s.delayDays === 1 ? '' : 's'} overdue</span>` : ''}
-                           ${late && s.missed > 0 ? `<br>Missed installments: <strong>${s.missed}</strong> &nbsp;|&nbsp; Overdue amount: <strong>${rupees(s.shortfall)}</strong> &nbsp;|&nbsp; Late fee: <strong style="color:#C53030;">${rupees(s.penalty)}</strong>
-                           <br><span style="font-size:12px; color:#64748b;">The late fee is payable separately - please contact Vel Fin Corp.</span>` : ''}</p>
+                           ${late && s.missed > 0 ? `<br>Missed installments: <strong>${s.missed}</strong> &nbsp;|&nbsp; Overdue amount: <strong>${rupees(s.shortfall)}</strong> &nbsp;|&nbsp; Late fee: <strong style="color:#C53030;">${rupees(s.lateDue)}</strong>
+                           <br><span style="font-size:12px; color:#64748b;">The amount below includes the late fee.</span>` : ''}
+                           ${!late && s.lateDue > 0 ? `<br>Late fee due: <strong style="color:#C53030;">${rupees(s.lateDue)}</strong> <span style="font-size:12px; color:#64748b;">(included in the amount below)</span>` : ''}</p>
                         <a href="${esc(url)}" class="btn-pay"><i class="fas fa-rupee-sign"></i> Pay ${rupees(s.payNow)} via UPI</a>
                         <div class="upi-alt">
                             <div class="app-row">
@@ -218,9 +224,9 @@
 
             // Late fee notice (shown even when the UPI box is not shown)
             let lateNotice = '';
-            if (!payBox && loan.status === 'ACTIVE' && s.penalty > 0) {
+            if (!payBox && loan.status === 'ACTIVE' && s.lateDue > 0) {
                 lateNotice = `<div class="payment-box late"><h4><i class="fas fa-exclamation-circle"></i> Late Fee</h4>
-                    <p>Missed installments: <strong>${s.missed}</strong> &nbsp;|&nbsp; Overdue amount: <strong>${rupees(s.shortfall)}</strong> &nbsp;|&nbsp; Late fee: <strong style="color:#C53030;">${rupees(s.penalty)}</strong></p></div>`;
+                    <p>Missed installments: <strong>${s.missed}</strong> &nbsp;|&nbsp; Overdue amount: <strong>${rupees(s.shortfall)}</strong> &nbsp;|&nbsp; Late fee: <strong style="color:#C53030;">${rupees(s.lateDue)}</strong></p></div>`;
             }
             // Pre-close (Credit Vault only): the same amount the staff sees when they pre-close this loan today
             let preCloseBox = '';
