@@ -19,8 +19,10 @@
             const userRole = sessionStorage.getItem('velfincorp_role');
 
             window.pageshow = function(event) {
-                if (event.persisted || !sessionStorage.getItem('velfincorp_logged_user')) {
-                    window.location.replace('login.html');
+                if (!sessionStorage.getItem('velfincorp_logged_user')) {
+                    window.location.replace('login.html');          // really logged out
+                } else if (event.persisted) {
+                    window.location.reload();                       // came back with the Back button: just refresh, stay logged in
                 }
             };
 
@@ -148,7 +150,7 @@
                 <div class="modal-actions">
                     <button class="btn-edit" style="background-color:#25D366;" onclick="sendPortalLogin()"><i class="fab fa-whatsapp"></i> Portal Login</button>
                     <button class="btn-edit" onclick="enableEditMode()"><i class="fas fa-edit"></i> Edit Profile</button>
-                    <button class="btn-print" onclick="window.print()"><i class="fas fa-print"></i> Print</button>
+                    <button class="btn-print" onclick="printPDF()"><i class="fas fa-print"></i> Print</button>
                     <button class="btn-pdf" onclick="downloadPDF()"><i class="fas fa-file-pdf"></i> PDF</button>
                     <button class="close-btn" onclick="closeModal()">X</button>
                 </div>
@@ -617,7 +619,14 @@
             renderBorrowerRows(filtered);
         }
 
-        async function downloadPDF() {
+        /* Print = the same fixed-width PDF as the PDF button, opened in a new tab (print from there). Looks the same on phone and computer. */
+        function printPDF() {
+            let w = null;
+            try { w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:Arial;padding:20px;">Preparing the print copy...</p>'); } catch (e) { w = null; }
+            return downloadPDF(w);      // if the pop-up was blocked, the PDF is simply downloaded
+        }
+
+        async function downloadPDF(printWin) {
             const element = document.getElementById('printableArea');
             await window.vfcHydratePhotos(element);
             const actions = element.querySelector('.modal-actions');
@@ -638,9 +647,14 @@
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
             };
 
-            html2pdf().from(element).set(opt).save().then(() => {
+            try {
+                await window.vfcPdf(element, { filename: opt.filename, orientation: 'portrait', printWin: printWin || null });
+            } catch (err) {
+                console.error("PDF Generation Error:", err);
+                alert("PDF Generation failed. Please try again.");
+            } finally {
                 actions.style.display = 'flex';
-            });
+            }
         }
 
         function closeModal() {
