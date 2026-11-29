@@ -120,7 +120,12 @@ window.VFC_FEATURES = {
 
     // Message to the RETAILER when you mark the money as paid (with UTR).
     RETAILER_PAID_MESSAGE: true,
-    RETAILER_PAID_TEMPLATE: 'vel_fin_retailer_paid'
+    RETAILER_PAID_TEMPLATE: 'vel_fin_retailer_paid',
+
+    // "Loan closed" thank-you message after the LAST payment. The old template (vel_fin_loan_closed) is MARKETING and fails.
+    // Create the new UTILITY template "vel_fin_loan_closed_notice" in MSG91, and set this to true when it is Approved.
+    LOAN_CLOSED_MESSAGE: false,
+    LOAN_CLOSED_TEMPLATE: 'vel_fin_loan_closed_notice'
 };
 
 /* 3-letter retailer code (same rule as the Credit Vault / Borrower forms) */
@@ -335,6 +340,222 @@ window.vfcShowPortalLoginDialog = function(b) {
     window.vfcShowWhatsAppDialog('Send portal login details to ' + (b.full_name || 'customer'), text, 'https://wa.me/91' + sendTo + '?text=' + encodeURIComponent(text));
 };
 
+/* ===== One reliable PDF routine for the whole site =====
+   Problem before: each page printed its own on-screen layout, so on a phone (narrow screen) the PDF came out squeezed,
+   cut off on the right and with letters stuck together.
+   Now the content is copied into an off-screen sheet with a FIXED A4 width, plain Arial font and simple layout. */
+window.vfcPdfCss = '#vfcPdfSheet, #vfcPdfSheet * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif !important; letter-spacing: 0 !important; text-shadow: none !important; }' +
+    '#vfcPdfSheet { background:#fff; color:#1a202c; font-size:12px; line-height:1.5; padding:0; }' +
+    '#vfcPdfSheet .no-pdf, #vfcPdfSheet .modal-actions, #vfcPdfSheet button, #vfcPdfSheet .btn, #vfcPdfSheet .btn-edit, #vfcPdfSheet .btn-close, #vfcPdfSheet .close-btn { display:none !important; }' +
+    '#vfcPdfSheet table { width:100% !important; border-collapse:collapse; table-layout:auto; font-size:11px; }' +
+    '#vfcPdfSheet th, #vfcPdfSheet td { border:1px solid #cbd5e1; padding:4px 6px; text-align:left; vertical-align:top; white-space:normal !important; word-break:break-word; }' +
+    '#vfcPdfSheet th { background:#0F1D36 !important; color:#fff !important; text-transform:none !important; font-size:10.5px; }' +
+    '#vfcPdfSheet tr { page-break-inside: avoid; }' +
+    '#vfcPdfSheet h2, #vfcPdfSheet h3 { color:#0F1D36; margin:6px 0; text-transform:none !important; }' +
+    '#vfcPdfSheet .scroll, #vfcPdfSheet [style*="overflow"] { overflow:visible !important; max-height:none !important; }' +
+    '#vfcPdfSheet .dgrid { display:grid; grid-template-columns:1fr 1fr; gap:4px 16px; }' +
+    '#vfcPdfSheet .dgrid .k, #vfcPdfSheet .kv .k { text-transform:none !important; font-size:10px; color:#64748b; font-weight:bold; }' +
+    '#vfcPdfSheet .badge { display:inline-block; padding:1px 7px; border-radius:10px; color:#fff; font-size:10px; font-weight:bold; }' +
+    '#vfcPdfSheet img { max-width:100%; }';
+
+/* source: an element OR an html string. opts: { filename, orientation: 'portrait'|'landscape', margin } */
+window.vfcPdf = async function(source, opts) {
+    opts = opts || {};
+    const landscape = opts.orientation === 'landscape';
+    const widthPx = landscape ? 1090 : 760;            // = A4 content width at 96 dpi (minus margins)
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed; left:-12000px; top:0; width:' + widthPx + 'px; z-index:-1; background:#fff;';
+    const sheet = document.createElement('div');
+    sheet.id = 'vfcPdfSheet';
+    sheet.style.width = widthPx + 'px';
+    const style = document.createElement('style');
+    style.textContent = window.vfcPdfCss;
+    sheet.appendChild(style);
+    if (typeof source === 'string') {
+        const inner = document.createElement('div');
+        inner.innerHTML = source;
+        sheet.appendChild(inner);
+    } else {
+        const clone = source.cloneNode(true);
+        clone.removeAttribute('id');
+        clone.style.cssText = 'width:100% !important; max-width:none !important; max-height:none !important; overflow:visible !important; margin:0 !important; box-shadow:none !important; border:none !important; position:static !important; transform:none !important;';
+        sheet.appendChild(clone);
+    }
+    wrap.appendChild(sheet);
+    document.body.appendChild(wrap);
+    try {
+        await window.vfcHydratePhotos(sheet);          // photos -> data URLs so they are drawn in the PDF
+        if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
+        await new Promise(r => setTimeout(r, 150));
+        await html2pdf().from(sheet).set({
+            margin: opts.margin == null ? 8 : opts.margin,
+            filename: opts.filename || 'VelFinCorp.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: widthPx + 40, backgroundColor: '#ffffff' },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.hist-item', '.dsec'] }
+        }).save();
+    } finally {
+        wrap.remove();
+    }
+};
+
+/* Drop-in for  html2pdf().from(el).set(opt).save()  ->  window.vfcHtml2Pdf(el, opt).save()
+   It draws the PDF from a fixed A4-width sheet, so the PDF looks the same on a phone and on a computer. */
+window.vfcHtml2Pdf = function(element, opt) {
+    return {
+        save: function() {
+            return window.vfcPdf(element, {
+                filename: opt && opt.filename,
+                margin: opt && opt.margin,
+                orientation: (opt && opt.jsPDF && opt.jsPDF.orientation) || 'portrait'
+            });
+        }
+    };
+};
+
+/* Admin only: change the loan START date. The due dates of every installment follow this date. */
+window.vfcAddLoanDateEditor = function(container, loan) {
+    try {
+        if (sessionStorage.getItem('velfincorp_role') !== 'admin' || !container || !loan) return;
+        const old = document.getElementById('vfcLoanDateRow');
+        if (old) old.remove();
+        const row = document.createElement('div');
+        row.id = 'vfcLoanDateRow';
+        row.className = 'no-pdf';
+        row.style.cssText = 'margin-top:14px; padding:10px 12px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;';
+        const cur = String(loan.loan_date || '').split('T')[0];
+        row.innerHTML = 'Loan start date: <strong>' + cur + '</strong> &nbsp;<span style="color:#64748b;">(every due date = this date + 7 days per week / +1 day per day)</span> ' +
+                        '<button type="button" id="vfcLoanDateBtn" style="margin-left:8px; background:#0F1D36; color:#fff; border:none; padding:7px 12px; border-radius:6px; font-weight:700; cursor:pointer;">Change date (Admin)</button>';
+        container.appendChild(row);
+        document.getElementById('vfcLoanDateBtn').onclick = async function() {
+            const v = prompt('New loan start date (YYYY-MM-DD).\nAll due dates of this loan will move with it.', cur);
+            if (!v) return;
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(v.trim()) || isNaN(new Date(v.trim()).getTime())) { alert('Please enter the date as YYYY-MM-DD, e.g. 2026-11-07'); return; }
+            if (!confirm('Change the start date of ' + loan.loan_id + ' from ' + cur + ' to ' + v.trim() + '?\nPayments already recorded are not changed.')) return;
+            try {
+                await window.appwriteDatabases.updateDocument(VFC_DB.DB_ID, VFC_DB.LOANS_ID, loan.$id, { loan_date: v.trim() });
+                loan.loan_date = v.trim();
+                window.vfcToast('Start date changed to ' + v.trim() + '. Reloading...', 'ok');
+                setTimeout(function() { location.reload(); }, 900);
+            } catch (e) { alert('Could not change the date: ' + e.message); }
+        };
+    } catch (e) { console.warn('Loan date editor error', e); }
+};
+
+/* ===== small non-blocking message ("toast"), so saving / sending never waits behind an alert box ===== */
+window.vfcToast = function(message, kind, ms) {
+    try {
+        let box = document.getElementById('vfcToastBox');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'vfcToastBox';
+            box.style.cssText = 'position:fixed; right:14px; bottom:14px; z-index:9500; display:flex; flex-direction:column; gap:8px; max-width:min(92vw,380px);';
+            document.body.appendChild(box);
+        }
+        const t = document.createElement('div');
+        const colors = { ok: '#2F855A', err: '#C53030', info: '#0F1D36' };
+        t.style.cssText = 'background:' + (colors[kind] || colors.info) + '; color:#fff; padding:11px 14px; border-radius:8px; font-size:13px; line-height:1.5; box-shadow:0 6px 18px rgba(0,0,0,.25); font-family:Arial,sans-serif;';
+        t.textContent = message;
+        box.appendChild(t);
+        setTimeout(function() { t.remove(); }, ms || (kind === 'err' ? 9000 : 5000));
+    } catch (e) { console.log(message); }
+};
+
+/* ===== Reporting periods (Indian financial year = 1 April to 31 March) =====
+   returns ['YYYY-MM-DD', 'YYYY-MM-DD'] */
+window.vfcPeriodRange = function(kind) {
+    const t = new Date(), y = t.getFullYear(), m = t.getMonth(), d = t.getDate();
+    const iso = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+    let a = null, b = null;
+    switch (kind) {
+        case 'today':     a = b = new Date(y, m, d); break;
+        case 'week':      { const wd = (new Date(y, m, d).getDay() + 6) % 7; a = new Date(y, m, d - wd); b = new Date(y, m, d - wd + 6); break; }   // Monday - Sunday
+        case 'month':     a = new Date(y, m, 1); b = new Date(y, m + 1, 0); break;
+        case 'lastmonth': a = new Date(y, m - 1, 1); b = new Date(y, m, 0); break;
+        case '6months':   a = new Date(y, m - 6, d + 1); b = new Date(y, m, d); break;
+        case 'year':      a = new Date(y, 0, 1); b = new Date(y, 11, 31); break;
+        case 'fy':        { const fy = m >= 3 ? y : y - 1; a = new Date(fy, 3, 1); b = new Date(fy + 1, 2, 31); break; }
+        case 'lastfy':    { const fy = (m >= 3 ? y : y - 1) - 1; a = new Date(fy, 3, 1); b = new Date(fy + 1, 2, 31); break; }
+        default: return ['', ''];
+    }
+    return [iso(a), iso(b)];
+};
+
+/* ===== Typing rules: names = letters only, phone / account = digits only, and the correct phone keypad opens ===== */
+window.vfcApplyInputRules = function(root) {
+    const scope = root || document;
+    const get = id => scope.querySelector('#' + id);
+    const LETTERS = ['First_Name', 'Last_Name', 'Relative_Name', 'Nominee_Name', 'City_District', 'State_Province', 'Account_Holder_Name', 'Bank_Name',
+                     'Nature_of_the_Job', 'ownerName', 'cityLocation', 'staffName', 'staffCity', 'newUserName', 'newUserCity'];
+    const DIGITS  = ['Phone_Number', 'Whatsapp_Number', 'Nominee_Contact_Number', 'Postal_Code', 'Bank_Account_Number', 'Confirm_Bank_Account_Number',
+                     'retailerPhone', 'aadharNumber', 'accountNumber', 'staffPhone', 'staffAadhaar', 'newUserId'];
+    const KEYPAD  = ['Aadhar_Number', 'IMEI_1', 'IMEI_2', 'Loan_Date_Display', 'DOB_Display'];     // numeric keypad, but they already format themselves
+    const CAPS    = ['pan_number', 'panNumber', 'IFSC_Code', 'ifscCode', 'gstNumber'];
+    LETTERS.forEach(function(id) {
+        const el = get(id);
+        if (!el || el.dataset.vfcRule) return;
+        el.dataset.vfcRule = 'letters';
+        el.setAttribute('inputmode', 'text');
+        el.setAttribute('autocapitalize', 'words');
+        el.addEventListener('input', function(e) {
+            if (e.isComposing) return;
+            const v = el.value.replace(/[^\p{L}\p{M}\s.'\-,&]/gu, '');
+            if (v !== el.value) el.value = v;
+        });
+    });
+    DIGITS.forEach(function(id) {
+        const el = get(id);
+        if (!el || el.dataset.vfcRule) return;
+        el.dataset.vfcRule = 'digits';
+        el.setAttribute('inputmode', 'numeric');
+        el.setAttribute('pattern', '[0-9]*');
+        el.setAttribute('autocomplete', 'off');
+        el.addEventListener('input', function() {
+            const v = el.value.replace(/\D/g, '');
+            if (v !== el.value) el.value = v;
+        });
+    });
+    KEYPAD.forEach(function(id) { const el = get(id); if (el) el.setAttribute('inputmode', 'numeric'); });
+    CAPS.forEach(function(id) { const el = get(id); if (el) { el.setAttribute('autocapitalize', 'characters'); el.setAttribute('inputmode', 'text'); } });
+    scope.querySelectorAll('input[type="number"]').forEach(function(el) { if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'decimal'); });
+};
+
+/* ===== Admin: correct the loan start date (every due date is calculated from it) ===== */
+window.vfcRenderLoanDateBox = function(container, loan, afterSave) {
+    if (!container || sessionStorage.getItem('velfincorp_role') !== 'admin') return;
+    const old = document.getElementById('vfcLoanDateBox');
+    if (old) old.remove();
+    const p = String(loan.loan_date || loan.$createdAt || '').trim().split('T')[0].split(/[-\/]/);
+    let iso = '';
+    if (p.length === 3) iso = (p[0].length === 4) ? (p[0] + '-' + p[1].padStart(2, '0') + '-' + p[2].padStart(2, '0')) : (p[2] + '-' + p[1].padStart(2, '0') + '-' + p[0].padStart(2, '0'));
+    const box = document.createElement('div');
+    box.id = 'vfcLoanDateBox';
+    box.style.cssText = 'margin-top:18px; padding:14px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc;';
+    box.innerHTML = '<div style="font-weight:800; color:#0F1D36; margin-bottom:6px;">Loan start date (Admin only)</div>' +
+        '<div style="font-size:12.5px; color:#475569; line-height:1.6; margin-bottom:8px;">Every due date is calculated from this date: next due = start date + 7 days x installment (Weekly) or + 1 day x installment (Daily). ' +
+        'If the product was given on a different day, correct it here and all due dates, late fees and reminders follow automatically.</div>' +
+        '<input type="date" id="vfcLoanDateInput" value="' + iso + '" style="padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px;"> ' +
+        '<button type="button" id="vfcLoanDateSave" style="background:#0F1D36; color:#fff; border:none; padding:9px 14px; border-radius:6px; font-weight:700; cursor:pointer;">Save date</button>';
+    container.appendChild(box);
+    document.getElementById('vfcLoanDateSave').onclick = async function() {
+        const nv = document.getElementById('vfcLoanDateInput').value;
+        if (!nv) { alert('Please choose a date.'); return; }
+        if (nv === iso) { alert('The date is unchanged.'); return; }
+        if (!confirm('Change the loan start date of ' + loan.loan_id + ' from ' + (iso || '-') + ' to ' + nv + '?\nAll due dates of this loan will change.')) return;
+        try {
+            await window.appwriteDatabases.updateDocument(VFC_DB.DB_ID, VFC_DB.LOANS_ID, loan.$id, { loan_date: nv });
+            loan.loan_date = nv;
+            window.vfcToast('Loan start date changed to ' + nv, 'ok');
+            if (typeof afterSave === 'function') afterSave();
+            window.vfcRenderLoanDateBox(container, loan, afterSave);
+        } catch (e) {
+            console.error(e);
+            alert('Could not change the date: ' + e.message);
+        }
+    };
+};
+
 // Strict Global Role-Based Security & Back-Forward Cache (bfcache) Protection
 (function() {
     const publicPages = ['index.html', 'login.html', 'contact.html', ''];
@@ -399,7 +620,8 @@ window.vfcShowPortalLoginDialog = function(b) {
             { href: 'defaulters-report.html', icon: 'fa-exclamation-triangle', label: 'Defaulters Report' },
             { href: 'my-collection.html',     icon: 'fa-clipboard-list',       label: 'My Collection List' },
             { href: 'collection-dashboard.html', icon: 'fa-chart-pie',          label: 'Daily Collection' },
-            { href: 'noc.html',                icon: 'fa-certificate',          label: 'NOC / Loan Closure' }
+            { href: 'noc.html',                icon: 'fa-certificate',          label: 'NOC / Loan Closure' },
+            { href: 'income-report.html',      icon: 'fa-file-invoice',         label: 'Income & GST Report' }
         ];
         let anchor = menu.querySelector('a[href="allpayments-report.html"]');
         let after = (anchor && anchor.parentElement && anchor.parentElement.parentElement === menu) ? anchor.parentElement : null;
@@ -471,15 +693,22 @@ window.vfcShowPortalLoginDialog = function(b) {
 
         // Admin: verify the real Appwrite session before showing anything
         if (userRole === 'admin' && !adminVerified) {
-            document.documentElement.style.visibility = 'hidden';
+            // Fast path: verified within the last 20 minutes -> show the page immediately and re-check in the background.
+            // (a forged value only shows the screen for a moment: the real check below then fails and logs out)
+            const lastOk = parseInt(sessionStorage.getItem('vfc_admin_ok_at') || '0', 10);
+            const fresh = lastOk > 0 && (Date.now() - lastOk) < 20 * 60 * 1000;
+            if (!fresh) document.documentElement.style.visibility = 'hidden';
             if (!adminVerifying) {
                 adminVerifying = true;
                 verifyAdminSession().then(ok => {
                     adminVerifying = false;
                     if (ok) {
                         adminVerified = true;
+                        sessionStorage.setItem('vfc_admin_ok_at', String(Date.now()));
                         document.documentElement.style.visibility = '';
                     } else {
+                        sessionStorage.removeItem('vfc_admin_ok_at');
+                        document.documentElement.style.visibility = 'hidden';
                         forceLogoutToLogin();
                     }
                 });
@@ -511,6 +740,7 @@ window.vfcShowPortalLoginDialog = function(b) {
         document.getElementsByTagName('head')[0].appendChild(link);
 
         enforcePortalSecurity();
+        if (window.vfcApplyInputRules) window.vfcApplyInputRules();
     });
 
     // 3. Run every time Mobile/Desktop Back or Forward button is pressed (bfcache restore)
