@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/appwrite@14.0.1"></script>
     <script src="db.js"></script>
+    <script src="collection-core.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
@@ -85,9 +86,11 @@
         const PAYEE_NAME = 'VEL FIN CORP';
 
         window.addEventListener('pageshow', function(event) {
-            if (event.persisted || !sessionStorage.getItem('velfincorp_logged_user')) {
-                window.location.replace('login.html');
-            }
+            if (!sessionStorage.getItem('velfincorp_logged_user')) {
+                    window.location.replace('login.html');          // really logged out
+                } else if (event.persisted) {
+                    window.location.reload();                       // came back with the Back button: just refresh, stay logged in
+                }
         });
 
         function esc(s) {
@@ -139,7 +142,9 @@
             if (m) tenure = parseInt(m[0]);
             const total = parseFloat(loan.loan_amount || 0);
             const paid = loanPayments.reduce((s, p) => s + parseFloat(p.amount_paid || p.paid_amount || p.amount || 0), 0);
-            const remaining = Math.max(0, total - paid);
+            // a CLOSED loan (fully paid or pre-closed) has nothing left to pay
+            const remaining = loan.status === 'CLOSED' ? 0 : Math.max(0, total - paid);
+            const lateFeePaid = loanPayments.reduce((s, p) => s + (parseFloat(p.penalty_paid || 0) || 0), 0);
             const paidInst = emi > 0 ? Math.min(tenure, Math.floor((paid + 0.01) / emi)) : loanPayments.length;
 
             let state = 'ACTIVE', label = 'ACTIVE', color = '#2B6CB0', dueDate = null, delayDays = 0;
@@ -168,7 +173,7 @@
             }
             const baseDue = (delayDays > 0 && shortfall > 0) ? shortfall : (emi > 0 ? emi : remaining);
             const payNow = Math.round(Math.min(baseDue, remaining) * 100) / 100;
-            return { emi, tenure, total, paid, remaining, paidInst, state, label, color, dueDate, delayDays, payNow, missed, shortfall, penalty };
+            return { emi, tenure, total, paid, remaining, paidInst, state, label, color, dueDate, delayDays, payNow, missed, shortfall, penalty, lateFeePaid };
         }
 
         function renderLoanCard(loan, loanPayments, multiNames) {
@@ -211,6 +216,28 @@
                     </div>`;
             }
 
+            // Late fee notice (shown even when the UPI box is not shown)
+            let lateNotice = '';
+            if (!payBox && loan.status === 'ACTIVE' && s.penalty > 0) {
+                lateNotice = `<div class="payment-box late"><h4><i class="fas fa-exclamation-circle"></i> Late Fee</h4>
+                    <p>Missed installments: <strong>${s.missed}</strong> &nbsp;|&nbsp; Overdue amount: <strong>${rupees(s.shortfall)}</strong> &nbsp;|&nbsp; Late fee: <strong style="color:#C53030;">${rupees(s.penalty)}</strong></p></div>`;
+            }
+            // Pre-close (Credit Vault only): the same amount the staff sees when they pre-close this loan today
+            let preCloseBox = '';
+            if (loan.status === 'ACTIVE' && !isPersonalP && window.VFC_COLLECTION && s.remaining > 0) {
+                try {
+                    const fc = window.VFC_COLLECTION.computeForeclosure(loan, s.paid, window.VFC_COLLECTION.todayISO(), loanPayments);
+                    if (fc && fc.amount > 0.5 && fc.amount < s.remaining) {
+                        preCloseBox = `<div class="payment-box" style="background:#f8fafc;">
+                            <h4><i class="fas fa-flag-checkered"></i> Pre-close this loan today</h4>
+                            <p>Amount to pay to close the loan today: <strong>${rupees(fc.amount)}</strong>
+                            ${fc.lateDue > 0 ? `<br>Late fee due (extra): <strong style="color:#C53030;">${rupees(fc.lateDue)}</strong>` : ''}
+                            <br><span style="font-size:12px; color:#64748b;">Includes ${fc.early ? window.VFC_COLLECTION.FORECLOSE.chargePct + '% pre-close charge. ' : ''}The amount changes with the date. To pre-close, please contact Vel Fin Corp.</span></p>
+                        </div>`;
+                    }
+                } catch (e) { console.warn('Pre-close box error', e); }
+            }
+
             let rows = '';
             if (sorted.length) {
                 sorted.forEach((p, i) => {
@@ -220,12 +247,13 @@
                         <td>${esc(p.payment_id || '-')}</td>
                         <td>${formatIndianDate(p.payment_date || p.$createdAt)}</td>
                         <td style="font-weight:700; color:#2F855A;">${rupees(p.amount_paid)}</td>
+                        <td style="font-weight:700; color:${parseFloat(p.penalty_paid || 0) > 0 ? '#C53030' : '#64748b'};">${parseFloat(p.penalty_paid || 0) > 0 ? rupees(p.penalty_paid) : '-'}</td>
                         <td>${esc(p.payment_mode || '-')}</td>
                         <td style="font-weight:700; color:${late ? '#C53030' : '#2F855A'};">${esc(p.delayed_details || 'On Time')}</td>
                     </tr>`;
                 });
             } else {
-                rows = `<tr><td colspan="6" style="color:#64748b;">No payments recorded yet.</td></tr>`;
+                rows = `<tr><td colspan="7" style="color:#64748b;">No payments recorded yet.</td></tr>`;
             }
 
             return `
@@ -243,16 +271,19 @@
                         <div class="summary-card"><h4>EMI</h4><div class="value" style="color:#2F855A;">${rupees(s.emi)}</div></div>
                         <div class="summary-card"><h4>Paid So Far</h4><div class="value" style="color:#2F855A;">${rupees(s.paid)}</div></div>
                         <div class="summary-card"><h4>Balance</h4><div class="value" style="color:#C53030;">${rupees(s.remaining)}</div></div>
+                        ${s.lateFeePaid > 0 ? `<div class="summary-card"><h4>Late Fee Paid</h4><div class="value" style="color:#DD6B20;">${rupees(s.lateFeePaid)}</div></div>` : ''}
                     </div>
                     <div class="progress-wrap">
                         <div class="progress-label"><span>Installments paid: ${s.paidInst} / ${s.tenure}</span><span>${percent}%</span></div>
                         <div class="progress-bar"><div class="progress-fill" style="width:${percent}%;"></div></div>
                     </div>
                     ${payBox}
+                    ${lateNotice}
+                    ${preCloseBox}
                     <div class="hist-title">Payment History</div>
                     <div style="overflow-x:auto;">
                         <table class="hist">
-                            <thead><tr><th>Inst #</th><th>Receipt ID</th><th>Date</th><th>Amount</th><th>Mode</th><th>Status</th></tr></thead>
+                            <thead><tr><th>Inst #</th><th>Receipt ID</th><th>Date</th><th>Amount</th><th>Late Fee</th><th>Mode</th><th>Status</th></tr></thead>
                             <tbody>${rows}</tbody>
                         </table>
                     </div>
@@ -372,9 +403,14 @@
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
             };
 
-            html2pdf().from(element).set(opt).save().then(() => {
+            try {
+                await window.vfcPdf(element, { filename: opt.filename, orientation: 'portrait' });
+            } catch (err) {
+                console.error("PDF Generation Error:", err);
+                alert("PDF Generation failed. Please try using the Print button.");
+            } finally {
                 actions.style.display = 'flex';
-            });
+            }
         }
     </script>
 </body>
