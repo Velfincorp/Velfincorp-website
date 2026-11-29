@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/appwrite@14.0.1"></script>
     <script src="db.js"></script>
+    <script src="collection-core.js"></script>
     <script>
         (function() {
             const currentPage = window.location.pathname.split("/").pop() || "index.html";
@@ -151,7 +152,7 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label>Date *</label>
-                        <input type="date" id="Date_field" onchange="updateCalculations()" required>
+                        <input type="date" id="Date_field" onchange="updateCalculations(); renderForeclosureBox()" required>
                     </div>
                     <div class="form-group">
                         <label>Collected By</label>
@@ -166,6 +167,21 @@
                     </div>
                 </div>
 
+                <!-- Pre-close / Force-close (Credit Vault only) -->
+                <div id="foreclosureBox" style="display:none; margin:6px 0 18px; padding:14px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc;">
+                    <div style="font-weight:800; color:#0F1D36; margin-bottom:8px;"><i class="fas fa-flag-checkered"></i> Pre-close / Force-close (Credit Vault)</div>
+                    <div id="fcBreakdown" style="font-size:13px; line-height:1.9; color:#334155;"></div>
+                    <div class="form-row" style="margin-top:10px;">
+                        <div class="form-group">
+                            <label>Late fee to collect with pre-close (₹) <small style="color:var(--gold);">(editable)</small></label>
+                            <input type="number" step="0.01" min="0" id="fcLate" value="0">
+                        </div>
+                    </div>
+                    <button type="button" id="fcUseBtn" onclick="useForeclosure()" style="background:#0F1D36; color:#fff; border:none; padding:11px 16px; border-radius:8px; font-weight:700; cursor:pointer;">Use this pre-close amount</button>
+                    <button type="button" id="fcCancelBtn" onclick="cancelForeclosure(true)" style="display:none; background:#fff; color:#C53030; border:1px solid #C53030; padding:10px 14px; border-radius:8px; font-weight:700; cursor:pointer; margin-left:6px;">Cancel pre-close</button>
+                    <div id="fcActiveNote" style="display:none; margin-top:10px; color:#2F855A; font-weight:700;">Pre-close is ON: the amount is filled above. Pressing Submit will record it and CLOSE the loan.</div>
+                </div>
+
                 <button type="submit" id="submitBtn" class="btn-submit"><i class="fas fa-paper-plane"></i> Submit Payment & Send WhatsApp Receipt</button>
             </form>
         </div>
@@ -176,6 +192,8 @@
         let allActiveLoans = [];
         let selectedLoanData = null;
         let duplicateLoanIds = new Set();
+        let selectedLoanPayments = [];
+        let foreclosureMode = false, foreclosureAmount = 0;
         const SUBMIT_LABEL = '<i class="fas fa-paper-plane"></i> Submit Payment & Send WhatsApp Receipt';
 
         /* ===== Helper: fetch ALL records (not just the first 100) ===== */
@@ -306,6 +324,73 @@
             return category === 'Personal' || id.startsWith('VPL');
         }
 
+
+        /* ===== Pre-close / Force-close (Credit Vault only) =====
+           Rules (change them in collection-core.js only):
+           - set-up fee + processing fee are charged in full
+           - interest is charged per WEEK used (a started week counts as a full week), minimum 3 weeks
+           - extra pre-close charge 1% of the balance (only when closed before the last week)
+           - any late fee still due is collected on top (editable) */
+        const FORECLOSE = window.VFC_COLLECTION.FORECLOSE;     // the rules live in collection-core.js (shared with the borrower portal)
+        function computeForeclosure(loan, totalPaid, dateISO) {
+            return window.VFC_COLLECTION.computeForeclosure(loan, totalPaid, dateISO, selectedLoanPayments || []);
+        }
+
+        function renderForeclosureBox() {
+            const box = document.getElementById('foreclosureBox');
+            if (!box) return;
+            const loan = selectedLoanData;
+            if (!loan || isPersonalLoan(loan)) { box.style.display = 'none'; return; }
+            const totalPaid = parseFloat(document.getElementById('Paid_Amount').dataset.totalPaidSoFar) || 0;
+            const fc = computeForeclosure(loan, totalPaid, document.getElementById('Date_field').value);
+            if (!fc) { box.style.display = 'none'; return; }
+            const r = n => '₹' + Math.round(n).toLocaleString('en-IN');
+            box.style.display = 'block';
+            document.getElementById('fcBreakdown').innerHTML =
+                'Financed balance: <b>' + r(fc.P) + '</b> &nbsp;|&nbsp; Set-up + processing fee: <b>' + r(fc.fees) + '</b><br>' +
+                'Total interest: ' + r(fc.interestTotal) + ' &nbsp;|&nbsp; Weeks used: <b>' + fc.weeksUsed + ' of ' + fc.W + '</b> (' + fc.days + ' days, minimum ' + FORECLOSE.minWeeks + ' weeks)<br>' +
+                'Interest charged: <b>' + r(fc.interestCharged) + '</b><br>' +
+                'Total due up to this date: <b>' + r(fc.dueToDate) + '</b> &nbsp;|&nbsp; Already paid: <b>' + r(fc.totalPaid) + '</b><br>' +
+                'Balance: ' + r(fc.base) + ' &nbsp;+&nbsp; Pre-close charge (' + FORECLOSE.chargePct + '%): <b>' + r(fc.charge) + '</b>' + (fc.early ? '' : ' <small>(not applied - last week)</small>') + '<br>' +
+                '<span style="font-size:15px; color:#0F1D36;">PRE-CLOSE AMOUNT: <b>' + r(fc.amount) + '</b></span> ' +
+                '<small>(normal remaining without pre-close: ' + r(fc.normalRemaining) + ')</small><br>' +
+                '<small>Late fee: estimated ' + r(fc.lateEst) + ', already collected ' + r(fc.lateCollected) + '.</small>';
+            const lateEl = document.getElementById('fcLate');
+            if (!foreclosureMode) lateEl.value = fc.lateDue.toFixed(2);
+            document.getElementById('fcUseBtn').style.display = (fc.amount > 0.5 && !foreclosureMode) ? 'inline-block' : 'none';
+            if (fc.amount <= 0.5) document.getElementById('fcBreakdown').innerHTML += '<br><b style="color:#2F855A;">Nothing more is needed to pre-close - the paid amount already covers the dues. Use the normal payment to close it.</b>';
+        }
+
+        function useForeclosure() {
+            const loan = selectedLoanData;
+            if (!loan) return;
+            const totalPaid = parseFloat(document.getElementById('Paid_Amount').dataset.totalPaidSoFar) || 0;
+            const fc = computeForeclosure(loan, totalPaid, document.getElementById('Date_field').value);
+            if (!fc || fc.amount <= 0.5) return;
+            document.getElementById('Paid_Amount').value = fc.amount.toFixed(2);
+            document.getElementById('Penalty_Paid').value = (parseFloat(document.getElementById('fcLate').value) || 0).toFixed(2);
+            foreclosureMode = true; foreclosureAmount = fc.amount;
+            document.getElementById('fcActiveNote').style.display = 'block';
+            document.getElementById('fcCancelBtn').style.display = 'inline-block';
+            document.getElementById('fcUseBtn').style.display = 'none';
+            document.getElementById('Delayed_Details').value = 'Pre-closed (Foreclosure)';
+            updateCalculations();
+            document.getElementById('Delayed_Details').value = 'Pre-closed (Foreclosure)';
+        }
+
+        function cancelForeclosure(resetAmount) {
+            const was = foreclosureMode;
+            foreclosureMode = false; foreclosureAmount = 0;
+            const n = document.getElementById('fcActiveNote'); if (n) n.style.display = 'none';
+            const c = document.getElementById('fcCancelBtn'); if (c) c.style.display = 'none';
+            if (was && resetAmount && selectedLoanData) {
+                document.getElementById('Paid_Amount').value = (parseFloat(selectedLoanData.installment_amount) || 0).toFixed(2);
+                document.getElementById('Penalty_Paid').value = '0';
+                updateCalculations();
+            }
+            if (was) renderForeclosureBox();
+        }
+
         /* Installments / balance after a payment — same formula the reports use (cumulative) */
         function computeAfterPayment(loan, totalPaidSoFar, paidAmount) {
             const emi = parseFloat(loan.installment_amount || 0);
@@ -399,6 +484,7 @@
             try {
                 const paymentsResp = await fetchAllDocs(VFC_DB.DB_ID, VFC_DB.PAYMENTS_ID);
                 const loanPayments = (paymentsResp.documents || []).filter(p => paymentBelongsToLoan(p, loan));
+                selectedLoanPayments = loanPayments;
                 loanPayments.forEach(p => { totalPaidSoFar += parseFloat(p.amount_paid || 0); });
                 paidCount = emiAmount > 0 ? Math.floor((totalPaidSoFar + 0.01) / emiAmount) : loanPayments.length;
             } catch (err) {
@@ -412,7 +498,9 @@
             document.getElementById('Paid_Amount').dataset.totalTenure = totalTenure;
             document.getElementById('Paid_Amount').dataset.paidCount = paidCount;
 
+            cancelForeclosure(false);
             updateCalculations();
+            renderForeclosureBox();
         }
 
         function updateCalculations() {
@@ -427,6 +515,14 @@
             document.getElementById('Balance_Amount').value = calc.balance.toFixed(2);
             document.getElementById('Paid_Installment').value = calc.paidInst;
             document.getElementById('Remaining_Installment').value = calc.remInst;
+            if (foreclosureMode) {
+                if (Math.abs(paidAmount - foreclosureAmount) > 0.5) { cancelForeclosure(false); }
+                else {
+                    document.getElementById('Balance_Amount').value = '0.00';
+                    document.getElementById('Paid_Installment').value = calc.tenure;
+                    document.getElementById('Remaining_Installment').value = 0;
+                }
+            }
 
             const nextUnpaidInstNumber = paidCount + 1;
             const loanType = selectedLoanData.loan_type || 'Weekly';
@@ -464,6 +560,10 @@
             document.getElementById('Penalty_Paid').value = '0';
             const pa = document.getElementById('Paid_Amount');
             ['totalAmount', 'totalPaidSoFar', 'emiAmount', 'totalTenure', 'paidCount'].forEach(k => delete pa.dataset[k]);
+            foreclosureMode = false; foreclosureAmount = 0; selectedLoanPayments = [];
+            const fb = document.getElementById('foreclosureBox'); if (fb) fb.style.display = 'none';
+            const fn = document.getElementById('fcActiveNote'); if (fn) fn.style.display = 'none';
+            const fcb = document.getElementById('fcCancelBtn'); if (fcb) fcb.style.display = 'none';
             selectedLoanData = null; // IMPORTANT: forget the old loan so it can't be used by mistake
         }
 
@@ -486,7 +586,8 @@
                 const loanType = loan.loan_type || 'Weekly';
                 const paymentDateRaw = document.getElementById('Date_field').value;
                 const paymentMode = document.getElementById('Payment_Mode').value;
-                const delayDetails = document.getElementById('Delayed_Details').value;
+                const fcMode = !!foreclosureMode;
+                const delayDetails = fcMode ? 'Pre-closed (Foreclosure)' : document.getElementById('Delayed_Details').value;
 
                 let rawPhone = loan.phone_number || loan.mobile || loan.whatsapp_number || "";
                 if (!rawPhone) {
@@ -506,9 +607,19 @@
 
                 const calc = computeAfterPayment(loan, totalPaidFresh, paidAmount);
 
+                // Pre-close: re-check the amount against the latest payments before closing the loan
+                if (fcMode) {
+                    const fcNow = computeForeclosure(loan, totalPaidFresh, paymentDateRaw);
+                    if (!fcNow || Math.abs(fcNow.amount - paidAmount) > 1) {
+                        alert('Pre-close amount has changed (new payment or date). Please press "Use this pre-close amount" again.');
+                        cancelForeclosure(false); renderForeclosureBox();
+                        return;
+                    }
+                }
+
                 // Overpayment check
                 const remainingBefore = calc.totalAmount - totalPaidFresh;
-                if (calc.totalAmount > 0 && paidAmount > remainingBefore + 0.5) {
+                if (!fcMode && calc.totalAmount > 0 && paidAmount > remainingBefore + 0.5) {
                     alert(`எச்சரிக்கை: செலுத்தும் தொகை (₹${paidAmount.toFixed(2)}) மீதித் தொகையை (₹${Math.max(0, remainingBefore).toFixed(2)}) விட அதிகம்! சரியான தொகையை உள்ளிடவும்.`);
                     return;
                 }
@@ -522,9 +633,9 @@
                     if (!goOn) return;
                 }
 
-                const paidInst = calc.paidInst;
-                const remInst = calc.remInst;
-                const balanceAmount = calc.balance;
+                const paidInst = fcMode ? calc.tenure : calc.paidInst;
+                const remInst = fcMode ? 0 : calc.remInst;
+                const balanceAmount = fcMode ? 0 : calc.balance;
                 const isLoanFinished = balanceAmount <= 0.5;   // closed ONLY when nothing is left to pay
 
                 // Payment ID = highest existing number + 1 (never count + 1)
