@@ -19,8 +19,10 @@
             const loggedUser = sessionStorage.getItem('velfincorp_logged_user');
             const userRole = sessionStorage.getItem('velfincorp_role');
             window.addEventListener('pageshow', function(event) {
-                if (event.persisted || !sessionStorage.getItem('velfincorp_logged_user')) {
-                    window.location.replace('login.html');
+                if (!sessionStorage.getItem('velfincorp_logged_user')) {
+                    window.location.replace('login.html');          // really logged out
+                } else if (event.persisted) {
+                    window.location.reload();                       // came back with the Back button: just refresh, stay logged in
                 }
             });
             const publicPages = ['index.html', 'login.html', 'contact.html', ''];
@@ -153,7 +155,8 @@
             <div class="modal-header">
                 <span>Personal Loan & Borrower Full Profile</span>
                 <div class="modal-actions">
-                    <button class="btn-print" onclick="window.print()"><i class="fas fa-print"></i> Print</button>
+                    <button class="btn-print" onclick="printPDF()"><i class="fas fa-print"></i> Print</button>
+                    <button class="btn-pdf" id="btnChangeDate" style="background:#0F1D36;" onclick="changeLoanDate()"><i class="fas fa-calendar-alt"></i> Change Start Date</button>
                     <button class="btn-pdf" onclick="downloadPDF()"><i class="fas fa-file-pdf"></i> PDF</button>
                     <button class="close-btn" onclick="closeModal()">X</button>
                 </div>
@@ -432,6 +435,7 @@
 
         function showLoanDetails(loan) {
             currentLoan = loan;
+            { const cb = document.getElementById('btnChangeDate'); if (cb) cb.style.display = (sessionStorage.getItem('velfincorp_role') === 'admin') ? '' : 'none'; }
             const modal = document.getElementById('loanModal');
             const modalBody = document.getElementById('modalBody');
 
@@ -518,10 +522,19 @@
                 </table>
             `;
             window.vfcAddPhotoSide(modalBody, matchedBorrower.customer_photo, loan.borrower_name);
+            window.vfcRenderLoanDateBox(modalBody, loan, () => { try { filterTable(); } catch (e) {} });
+            window.vfcAddLoanDateEditor(modalBody, loan);
             modal.style.display = 'flex';
         }
 
-        async function downloadPDF() {
+        /* Print = the same fixed-width PDF as the PDF button, opened in a new tab (print from there). Looks the same on phone and computer. */
+        function printPDF() {
+            let w = null;
+            try { w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:Arial;padding:20px;">Preparing the print copy...</p>'); } catch (e) { w = null; }
+            return downloadPDF(w);      // if the pop-up was blocked, the PDF is simply downloaded
+        }
+
+        async function downloadPDF(printWin) {
             const element = document.getElementById('printableArea');
             await window.vfcHydratePhotos(element);
             const actions = element.querySelector('.modal-actions');
@@ -536,7 +549,42 @@
                 margin: 10, filename: fileName, image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
             };
-            html2pdf().from(element).set(opt).save().then(() => { actions.style.display = 'flex'; });
+            try {
+                await window.vfcPdf(element, { filename: opt.filename, orientation: 'portrait', printWin: printWin || null });
+            } catch (err) {
+                console.error("PDF Generation Error:", err);
+                alert("PDF Generation failed. Please try again.");
+            } finally {
+                actions.style.display = 'flex';
+            }
+        }
+
+
+        /* ===== Admin only: correct the loan START date. All due dates, overdue days, late fees and receipts are calculated from it. ===== */
+        async function changeLoanDate() {
+            if (!currentLoan) return;
+            if (sessionStorage.getItem('velfincorp_role') !== 'admin') { alert('Only Admin can change the loan date.'); return; }
+            const oldDate = formatIndianDate(currentLoan.loan_date || currentLoan.$createdAt);
+            const input = prompt('Loan ' + currentLoan.loan_id + ' (' + currentLoan.borrower_name + ')\nCurrent start date: ' + oldDate + '\n\nEnter the CORRECT start date as DD-MM-YYYY:', '');
+            if (!input) return;
+            const m = String(input).trim().match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/);
+            if (!m) { alert('Please type the date like 14-11-2026.'); return; }
+            const d = parseInt(m[1]), mo = parseInt(m[2]), y = parseInt(m[3]);
+            const test = new Date(y, mo - 1, d);
+            if (test.getFullYear() !== y || test.getMonth() !== mo - 1 || test.getDate() !== d) { alert('That is not a valid date.'); return; }
+            const iso = y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+            const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+            if (!confirm('Change the start date of ' + currentLoan.loan_id + '\nfrom ' + oldDate + ' to ' + formatIndianDate(iso) + ' (' + days[test.getDay()] + ')?\n\nAll due dates, overdue days and late fees of this loan will be recalculated from the new date.')) return;
+            try {
+                await window.appwriteDatabases.updateDocument(VFC_DB.DB_ID, VFC_DB.LOANS_ID, currentLoan.$id, { loan_date: iso });
+                currentLoan.loan_date = iso;
+                if (window.vfcToast) window.vfcToast('Loan start date changed to ' + formatIndianDate(iso), 'ok');
+                showLoanDetails(currentLoan);
+                if (typeof filterTable === 'function') filterTable();
+            } catch (e) {
+                console.error(e);
+                alert('Could not change the date: ' + e.message);
+            }
         }
 
         function closeModal() { document.getElementById('loanModal').style.display = 'none'; }
