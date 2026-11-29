@@ -125,7 +125,20 @@ window.VFC_FEATURES = {
     // "Loan closed" thank-you message after the LAST payment. The old template (vel_fin_loan_closed) is MARKETING and fails.
     // Create the new UTILITY template "vel_fin_loan_closed_notice" in MSG91, and set this to true when it is Approved.
     LOAN_CLOSED_MESSAGE: false,
-    LOAN_CLOSED_TEMPLATE: 'vel_fin_loan_closed_notice'
+    LOAN_CLOSED_TEMPLATE: 'vel_fin_loan_closed_notice',
+
+    // Phone-lock (MDM) server: after a payment is saved the website tells it "re-check now", so a paid phone unlocks in seconds.
+    // Put your MDM address here, e.g. 'https://USERNAME.pythonanywhere.com/api/site-event'. Empty = switched off.
+    MDM_PING_URL: ''
+};
+
+/* Tell the phone-lock server to re-check (fire and forget: never slows down or breaks saving) */
+window.vfcPingMdm = function() {
+    try {
+        const u = (window.VFC_FEATURES || {}).MDM_PING_URL;
+        if (!u) return;
+        fetch(u, { method: 'GET', mode: 'no-cors', keepalive: true, cache: 'no-store' }).catch(function() {});
+    } catch (e) { /* ignore */ }
 };
 
 /* 3-letter retailer code (same rule as the Credit Vault / Borrower forms) */
