@@ -1577,6 +1577,7 @@
                     }
                 })();
                 offerPortalLoginDialog(borrowerName, finalMobile);
+                if (productCategory === 'Mobile Phone' && window.vfcOfferMdmQr) window.vfcOfferMdmQr(loanId, imei1Raw);   // Phone Lock: QR is created automatically
                 document.getElementById('creditVaultForm').reset();
                 document.getElementById('calcSummaryBox').style.display = 'none';
                 document.getElementById('dpMsg').className = 'dp-msg';
