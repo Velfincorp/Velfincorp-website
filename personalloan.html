@@ -18,8 +18,10 @@
             const loggedUser = sessionStorage.getItem('velfincorp_logged_user');
             const userRole = sessionStorage.getItem('velfincorp_role');
             window.addEventListener('pageshow', function(event) {
-                if (event.persisted || !sessionStorage.getItem('velfincorp_logged_user')) {
-                    window.location.replace('login.html');
+                if (!sessionStorage.getItem('velfincorp_logged_user')) {
+                    window.location.replace('login.html');          // really logged out
+                } else if (event.persisted) {
+                    window.location.reload();                       // came back with the Back button: just refresh, stay logged in
                 }
             });
             const publicPages = ['index.html', 'login.html', 'contact.html', ''];
@@ -187,13 +189,13 @@
             return d.length > 10 ? d.slice(-10) : d;
         }
 
-        /* Same borrower = same name AND (if both phones known) same phone */
+        /* Same customer = same mobile number (any name spelling), or same name when a number is missing.
+           Same name with a DIFFERENT number = a different person. (8778003840 is only the "no number" placeholder.) */
         function isSameBorrowerLoan(loan, borrowerName, borrowerPhone) {
-            if (String(loan.borrower_name || '').trim().toLowerCase() !== String(borrowerName || '').trim().toLowerCase()) return false;
-            const lp = last10Digits(loan.phone_number);
-            const bp = last10Digits(borrowerPhone);
-            if (lp && bp) return lp === bp;
-            return true;
+            const lp = last10Digits(loan.phone_number), bp = last10Digits(borrowerPhone);
+            if (lp && bp && lp === bp && bp !== '8778003840') return true;
+            const sameName = String(loan.borrower_name || '').trim().toLowerCase() === String(borrowerName || '').trim().toLowerCase();
+            return sameName && (!lp || !bp);
         }
 
         window.addEventListener('DOMContentLoaded', async () => {
