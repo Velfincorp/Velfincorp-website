@@ -19,8 +19,10 @@
             const userRole = sessionStorage.getItem('velfincorp_role');
 
             window.addEventListener('pageshow', function(event) {
-                if (event.persisted || !sessionStorage.getItem('velfincorp_logged_user')) {
-                    window.location.replace('login.html');
+                if (!sessionStorage.getItem('velfincorp_logged_user')) {
+                    window.location.replace('login.html');          // really logged out
+                } else if (event.persisted) {
+                    window.location.reload();                       // came back with the Back button: just refresh, stay logged in
                 }
             });
 
@@ -1258,12 +1260,27 @@
             populateBorrowersDropdown();
         }
 
+        function last10Digits(v) {
+            const d = String(v || '').replace(/\D/g, '');
+            return d.length > 10 ? d.slice(-10) : d;
+        }
+
+        /* Same customer = same mobile number (any name spelling), or same name when a number is missing.
+           Same name with a DIFFERENT number = a different person. (8778003840 is only the "no number" placeholder.) */
+        function isSameBorrowerLoan(loan, borrowerName, borrowerPhone) {
+            const lp = last10Digits(loan.phone_number), bp = last10Digits(borrowerPhone);
+            if (lp && bp && lp === bp && bp !== '8778003840') return true;
+            const sameName = String(loan.borrower_name || '').trim().toLowerCase() === String(borrowerName || '').trim().toLowerCase();
+            return sameName && (!lp || !bp);
+        }
+
         function checkActiveBorrowerLoan() {
             const borrowerSelect = document.getElementById('Borrowers_Details');
             const borrowerName = borrowerSelect.value;
             if (!borrowerName) return;
 
-            const hasActive = allLoans.some(l => l.borrower_name === borrowerName && l.status === 'ACTIVE');
+            const phone = (borrowerSelect.selectedIndex >= 0 && borrowerSelect.options[borrowerSelect.selectedIndex].dataset.phone) || '';
+            const hasActive = allLoans.some(l => isSameBorrowerLoan(l, borrowerName, phone) && l.status === 'ACTIVE');
             if (hasActive) {
                 alert("எச்சரிக்கை: இந்த வாடிக்கையாளருக்கு ஏற்கனவே நடைமுறையில் (ACTIVE) லோன் உள்ளது. பழைய லோனை முழுமையாக மூடாமல் புதிய லோன் வழங்க முடியாது!");
                 borrowerSelect.value = "";
@@ -1460,6 +1477,12 @@
                     loanId = document.getElementById('Loan_ID').value;
                 } catch (e) { console.warn("Could not refresh loans:", e); }
 
+                // Last check on the latest data: a customer with ANY active loan (Credit Vault or Personal) cannot get another one
+                if (allLoans.some(l => isSameBorrowerLoan(l, borrowerName, borrowerPhone) && l.status === 'ACTIVE')) {
+                    alert("எச்சரிக்கை: இந்த வாடிக்கையாளருக்கு ஏற்கனவே நடைமுறையில் (ACTIVE) லோன் உள்ளது. பழைய லோனை முழுமையாக மூடாமல் புதிய லோன் வழங்க முடியாது!");
+                    return false;
+                }
+
                 const loanPayload = {
                     loan_id: loanId,
                     issued_by: issuedBy,
@@ -1526,30 +1549,33 @@
                     customComponents: customComponents
                 };
 
-                try {
-                    const execRes = await window.appwriteFunctions.createExecution(
-                        '6adb02310009b131da2d',
-                        JSON.stringify(functionPayload)
-                    );
-                    if (execRes && execRes.status === 'failed') {
-                        alert("Loan Saved! ஆனால் வாட்ஸ்அப் மெசேஜ் அனுப்புவதில் பிழை: " + (execRes.errors || execRes.responseBody));
-                    } else {
-                        alert("Credit Vault Loan successfully saved and Welcome Message sent to " + finalMobile + "!");
+                const retailerNameForMsg = (document.getElementById('selectedRetailerName') || {}).value || retailerCode;
+                const retailerPhoneForMsg = ((String(document.getElementById('retailerSearchInput').value || '').match(/\((\d{10})\)\s*$/)) || [])[1] || '';
+                // All WhatsApp messages go out IN THE BACKGROUND, so the form is free again at once (no waiting)
+                window.vfcToast('Credit Vault Loan ' + loanId + ' saved. Sending WhatsApp messages in the background...', 'ok', 5000);
+                (async () => {
+                    try {
+                        const execRes = await window.appwriteFunctions.createExecution('6adb02310009b131da2d', JSON.stringify(functionPayload));
+                        if (execRes && execRes.status === 'failed') {
+                            window.vfcToast('Loan saved, but the welcome WhatsApp failed: ' + (execRes.errors || execRes.responseBody), 'err', 12000);
+                        } else {
+                            window.vfcToast('Welcome message sent to ' + finalMobile, 'ok', 6000);
+                        }
+                    } catch (fnErr) {
+                        console.error("WhatsApp Function Error:", fnErr);
+                        window.vfcToast('Loan saved, but WhatsApp dispatch failed: ' + fnErr.message, 'err', 12000);
                     }
-                } catch (fnErr) {
-                    console.error("WhatsApp Function Error:", fnErr);
-                    alert("Loan saved to database, but WhatsApp dispatch failed: " + fnErr.message);
-                }
-
-                await sendPortalLoginMessage(borrowerName, finalMobile);
-                if (issuedBy === 'Retailer') {
-                    await sendRetailerPayableMessage({
-                        retailerName: (document.getElementById('selectedRetailerName') || {}).value || retailerCode,
-                        borrowerName, loanId,
-                        product: (productCategory || '') + (productName ? ' - ' + productName : ''),
-                        price, down: downPayment, payable: disbursedBalance
-                    });
-                }
+                    await sendPortalLoginMessage(borrowerName, finalMobile);
+                    if (issuedBy === 'Retailer') {
+                        await sendRetailerPayableMessage({
+                            retailerName: retailerNameForMsg,
+                            borrowerName, loanId,
+                            product: (productCategory || '') + (productName ? ' - ' + productName : ''),
+                            price, down: downPayment, payable: disbursedBalance,
+                            retailerPhone: retailerPhoneForMsg
+                        });
+                    }
+                })();
                 offerPortalLoginDialog(borrowerName, finalMobile);
                 document.getElementById('creditVaultForm').reset();
                 document.getElementById('calcSummaryBox').style.display = 'none';
@@ -1598,7 +1624,7 @@
                     components: comps, customComponents: comps
                 };
                 const res = await window.appwriteFunctions.createExecution('6adb02310009b131da2d', JSON.stringify(payload));
-                if (res && res.status === 'failed') alert('Loan saved. Portal login message could NOT be sent: ' + (res.errors || res.responseBody || 'template not approved?'));
+                if (res && res.status === 'failed') window.vfcToast('Loan saved. Portal login message could NOT be sent: ' + (res.errors || res.responseBody || 'template not approved?'), 'err', 12000);
             } catch (e) {
                 console.warn('Portal login message error:', e);
             }
@@ -1609,8 +1635,7 @@
             const F = window.VFC_FEATURES || {};
             if (!F.RETAILER_PAYABLE_MESSAGE) return;
             try {
-                const m = String(document.getElementById('retailerSearchInput').value || '').match(/\((\d{10})\)\s*$/);
-                const phone = m ? m[1] : '';
+                const phone = info.retailerPhone || (((String(document.getElementById('retailerSearchInput').value || '').match(/\((\d{10})\)\s*$/)) || [])[1] || '');
                 if (!phone) { console.warn('Retailer WhatsApp number not found - message not sent'); return; }
                 const n = v => window.vfcRupeeText(v);
                 const comps = {
@@ -1623,7 +1648,7 @@
                     components: comps, customComponents: comps
                 };
                 const res = await window.appwriteFunctions.createExecution('6adb02310009b131da2d', JSON.stringify(payload));
-                if (res && res.status === 'failed') alert('Loan saved. The retailer message could NOT be sent: ' + (res.errors || res.responseBody || 'template not approved?'));
+                if (res && res.status === 'failed') window.vfcToast('Loan saved. The retailer message could NOT be sent: ' + (res.errors || res.responseBody || 'template not approved?'), 'err', 12000);
             } catch (e) {
                 console.warn('Retailer message error:', e);
             }
