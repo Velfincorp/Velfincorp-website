@@ -141,6 +141,134 @@ window.vfcPingMdm = function() {
     } catch (e) { /* ignore */ }
 };
 
+/* ================= Phone Lock (MDM) helpers =================
+   The phone-lock engine is the Appwrite Function with ID  mdm-engine.
+   Admin  : calls it with the real Appwrite admin session.
+   Retailer / Staff : sign in once per browser session with the SAME mobile + password as the website
+                      (checked inside the function) and get a short-lived signed token. */
+window.VFC_MDM_FUNCTION_ID = 'mdm-engine';
+
+window.vfcMdmSession = function() {
+    try {
+        const o = JSON.parse(sessionStorage.getItem('vfc_mdm_token') || 'null');
+        if (o && o.token && o.exp * 1000 > Date.now()) return o;
+    } catch (e) { /* ignore */ }
+    return null;
+};
+
+window.vfcMdmCall = async function(body) {
+    body = Object.assign({}, body);
+    const sess = window.vfcMdmSession();
+    if (sess) body.token = sess.token;      // admin's real Appwrite session is attached automatically
+    const ex = await window.appwriteFunctions.createExecution(window.VFC_MDM_FUNCTION_ID, JSON.stringify(body), false, '/', 'POST', { 'content-type': 'application/json' });
+    let out;
+    try { out = JSON.parse(ex.responseBody || '{}'); }
+    catch (e) { throw new Error('Phone-lock function reply is not readable. ' + String(ex.errors || ex.responseBody || '').slice(0, 250)); }
+    if (ex.status === 'failed' || ex.responseStatusCode >= 500) throw new Error(String(out.error || ex.errors || 'Phone-lock function failed').slice(0, 300));
+    if (out.ok === false) { const err = new Error(out.error || 'Failed'); err.auth = (ex.responseStatusCode === 403); throw err; }
+    return out;
+};
+
+window.vfcMdmLogin = async function(mobile, role, password) {
+    const out = await window.vfcMdmCall({ action: 'login', mobile: mobile, role: role, password: password });
+    sessionStorage.setItem('vfc_mdm_token', JSON.stringify({ token: out.token, exp: out.exp, role: out.role, name: out.name }));
+    return out;
+};
+
+window.vfcMdmLoadQrLib = function() {
+    return new Promise(function(resolve) {
+        if (window.QRCode) return resolve(true);
+        const sc = document.createElement('script');
+        sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+        sc.onload = function() { resolve(!!window.QRCode); };
+        sc.onerror = function() { resolve(false); };
+        document.head.appendChild(sc);
+    });
+};
+
+/* Shows the phone's enrollment QR right away (used after a Credit Vault Mobile Phone loan is saved, by admin, retailer or staff).
+   The phone record + QR are created automatically by the function; this just fetches and shows them. */
+window.vfcShowPhoneQr = function(loanId, imei) {
+    try {
+        const role = sessionStorage.getItem('velfincorp_role');
+        if (role !== 'admin' && role !== 'retailer' && role !== 'staff') return;
+        const old = document.getElementById('vfc-mdm-overlay'); if (old) old.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'vfc-mdm-overlay';
+        wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center;font:600 14px/1.5 Manrope,Arial,sans-serif';
+        wrap.innerHTML = '<div style="background:#fff;color:#1f2937;width:400px;max-width:94%;max-height:92vh;overflow:auto;border-radius:12px;border-top:5px solid #C5A059;padding:22px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)">' +
+            '<h3 style="margin:0 0 4px;color:#0F1D36;font-family:Cinzel,serif">Phone Lock - Enrollment QR</h3>' +
+            '<div id="vfcMdmLoan" style="color:#64748b;font-size:13px;margin-bottom:10px"></div>' +
+            '<div id="vfcMdmBody"></div>' +
+            '<div id="vfcMdmMsg" style="margin:10px 0;font-size:13px"></div>' +
+            '<button id="vfcMdmClose" type="button" style="background:#0F1D36;color:#fff;border:none;border-radius:6px;padding:9px 22px;font-weight:700;cursor:pointer">Close</button></div>';
+        document.body.appendChild(wrap);
+        let stopped = false;
+        const $ = function(id) { return document.getElementById(id); };
+        $('vfcMdmLoan').textContent = 'Loan ' + (loanId || '');
+        $('vfcMdmClose').onclick = function() { stopped = true; wrap.remove(); };
+        const msg = function(t, bad) { $('vfcMdmMsg').textContent = t; $('vfcMdmMsg').style.color = bad ? '#C53030' : '#0F1D36'; };
+        const sleep = function(ms) { return new Promise(function(r) { setTimeout(r, ms); }); };
+
+        function askPassword(reason) {
+            return new Promise(function(resolve) {
+                $('vfcMdmBody').innerHTML = '<div style="text-align:left;font-size:13px;color:#475569;margin-bottom:8px">' + (reason || 'Phone Lock-க்கு உங்கள் login password-ஐ ஒரு முறை உள்ளிடுங்கள் (இந்த browser session-க்கு மட்டும்).') + '</div>' +
+                    '<input id="vfcMdmPw" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px"> ' +
+                    '<button id="vfcMdmGo" type="button" style="margin-top:10px;background:#C5A059;color:#0F1D36;border:none;border-radius:6px;padding:9px 22px;font-weight:800;cursor:pointer">Continue</button>';
+                const go = function() { const v = $('vfcMdmPw').value; if (v) resolve(v); };
+                $('vfcMdmGo').onclick = go;
+                $('vfcMdmPw').onkeydown = function(e) { if (e.key === 'Enter') go(); };
+                $('vfcMdmPw').focus();
+            });
+        }
+
+        (async function run() {
+            try {
+                if (role !== 'admin') {
+                    while (!window.vfcMdmSession()) {
+                        const pw = await askPassword(null);
+                        if (stopped) return;
+                        try { msg('Checking...'); await window.vfcMdmLogin(sessionStorage.getItem('velfincorp_logged_user'), role, pw); msg(''); }
+                        catch (e) { msg(e.message, true); }
+                    }
+                }
+                $('vfcMdmBody').innerHTML = '';
+                msg('Phone record + QR தயாராகிறது...');
+                let ens = null, lastErr = null;
+                for (let i = 0; i < 4 && !ens && !stopped; i++) {
+                    try { ens = await window.vfcMdmCall({ action: 'ensure', imei: String(imei || '').replace(/\D/g, ''), loan_id: loanId || '' }); }
+                    catch (e) {
+                        lastErr = e;
+                        if (e.auth) { sessionStorage.removeItem('vfc_mdm_token'); return run(); }
+                        await sleep(2500);
+                    }
+                }
+                if (!ens) { msg((lastErr && lastErr.message) || 'Could not prepare the QR.', true); return; }
+                const q = await window.vfcMdmCall({ action: 'qr', id: ens.id });
+                const libOk = await window.vfcMdmLoadQrLib();
+                const box = $('vfcMdmBody'); box.innerHTML = '';
+                if (!libOk) { msg('QR library load ஆகவில்லை. Internet-ஐ சரிபார்த்து மீண்டும் முயலுங்கள்.', true); return; }
+                const holder = document.createElement('div'); holder.style.cssText = 'display:inline-block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff';
+                box.appendChild(holder);
+                new QRCode(holder, { text: q.qr, width: 280, height: 280, correctLevel: QRCode.CorrectLevel.L });
+                const hint = document.createElement('div'); hint.style.cssText = 'font-size:12px;color:#64748b;margin-top:8px;font-weight:500';
+                hint.textContent = 'புதிய / factory reset phone-ல் Welcome screen-ஐ 6 முறை tap செய்து இந்த QR-ஐ scan செய்யுங்கள். QR இந்த ஒரு phone-க்கு மட்டும், ஒரு முறை, 7 நாட்கள்.';
+                box.appendChild(hint);
+                msg('Phone scan செய்யக் காத்திருக்கிறது...');
+                for (let t = 0; t < 120 && !stopped; t++) {
+                    await sleep(5000);
+                    try {
+                        const c = await window.vfcMdmCall({ action: 'check', id: ens.id });
+                        if (c.enrolled) { msg('Phone enroll ஆகிவிட்டது! ✔', false); $('vfcMdmMsg').style.color = '#2F855A'; return; }
+                    } catch (e) { /* keep waiting */ }
+                }
+                msg('இன்னும் காத்திருக்கிறது - மூடிவிடலாம். QR பிறகும் செல்லும்.');
+            } catch (e) { msg(e.message || 'Error', true); }
+        })();
+    } catch (e) { /* never break saving */ }
+};
+window.vfcOfferMdmQr = window.vfcShowPhoneQr;      // name used by creditvault.html
+
 /* 3-letter retailer code (same rule as the Credit Vault / Borrower forms) */
 window.vfcRetailerCode = function(r) {
     const rawShop = String(r.name || '').replace(/\(.*\)/g, '').trim();
@@ -578,7 +706,7 @@ window.vfcRenderLoanDateBox = function(container, loan, afterSave) {
 
 // Strict Global Role-Based Security & Back-Forward Cache (bfcache) Protection
 (function() {
-    const publicPages = ['index.html', 'login.html', 'contact.html', ''];
+    const publicPages = ['index.html', 'login.html', 'contact.html', 'phone-console.html', ''];
 
     let adminVerified = false;   // kept in memory only - cannot be forged from the browser console
     let adminVerifying = false;
@@ -641,7 +769,8 @@ window.vfcRenderLoanDateBox = function(container, loan, afterSave) {
             { href: 'my-collection.html',     icon: 'fa-clipboard-list',       label: 'My Collection List' },
             { href: 'collection-dashboard.html', icon: 'fa-chart-pie',          label: 'Daily Collection' },
             { href: 'noc.html',                icon: 'fa-certificate',          label: 'NOC / Loan Closure' },
-            { href: 'income-report.html',      icon: 'fa-file-invoice',         label: 'Income & GST Report' }
+            { href: 'income-report.html',      icon: 'fa-file-invoice',         label: 'Income & GST Report' },
+            { href: 'mdm.html',                icon: 'fa-lock',                 label: 'Phone Lock (MDM)' }
         ];
         let anchor = menu.querySelector('a[href="allpayments-report.html"]');
         let after = (anchor && anchor.parentElement && anchor.parentElement.parentElement === menu) ? anchor.parentElement : null;
