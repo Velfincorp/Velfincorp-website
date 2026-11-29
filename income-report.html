@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Vel Fin Corp - Income & GST Report</title>
+    <link rel="icon" type="image/jpeg" href="velfincorp-logo.jpeg">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/appwrite@14.0.1"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="db.js"></script>
+    <script src="collection-core.js"></script>
+    <script>
+        (function() {
+            const loggedUser = sessionStorage.getItem('velfincorp_logged_user');
+            const userRole = sessionStorage.getItem('velfincorp_role');
+            window.addEventListener('pageshow', function(event) {
+                if (event.persisted || !sessionStorage.getItem('velfincorp_logged_user')) {
+                    window.location.replace('login.html');
+                }
+            });
+            if (!loggedUser || !userRole) { window.location.replace('login.html'); return; }
+            if (userRole !== 'admin') { window.location.replace('dashboard.html'); }   // income & GST figures: Admin only
+        })();
+    </script>
+    <style>
+        :root { --navy: #0F1D36; --gold: #C5A059; --bg-color: #F8F9FB; --text-main: #2D3748; --white: #FFFFFF; --danger: #C53030; --success: #2F855A; }
+        body { font-family: 'Manrope', Arial, sans-serif; background-color: var(--bg-color); color: var(--text-main); margin: 0; display: flex; min-height: 100vh; }
+        .sidebar { width: 260px; background-color: var(--navy); color: var(--white); display: flex; flex-direction: column; border-right: 3px solid var(--gold); position: fixed; height: 100vh; left: 0; top: 0; box-shadow: 4px 0 15px rgba(15, 29, 54, 0.1); overflow-y: auto; }
+        .sidebar-brand { padding: 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0,0,0,0.1); }
+        .sidebar-logo { height: 40px; width: 40px; object-fit: cover; border-radius: 50%; border: 2px solid var(--gold); background: var(--white); padding: 2px; }
+        .sidebar-title { font-family: 'Cinzel', serif; font-size: 16px; font-weight: bold; color: var(--gold); letter-spacing: 1px; }
+        .sidebar-menu { list-style: none; padding: 15px 0; margin: 0; flex: 1; }
+        .sidebar-menu li a { display: flex; align-items: center; gap: 15px; padding: 12px 25px; color: #cbd5e1; text-decoration: none; font-size: 14px; font-weight: 500; transition: 0.3s; border-left: 4px solid transparent; }
+        .sidebar-menu li a:hover, .sidebar-menu li a.active { background-color: rgba(197, 160, 89, 0.15); color: var(--gold); border-left-color: var(--gold); }
+        .sidebar-menu li a i { width: 20px; text-align: center; color: var(--gold); }
+        .sidebar-footer { padding: 20px; border-top: 1px solid rgba(255, 255, 255, 0.1); text-align: center; }
+        .btn-logout { background-color: var(--danger); color: white; border: none; padding: 10px; width: 100%; border-radius: 6px; font-weight: bold; cursor: pointer; display: block; text-align: center; box-sizing: border-box; }
+        .main-content { margin-left: 260px; flex: 1; padding: 30px; box-sizing: border-box; min-width: 0; }
+        .container { max-width: 1300px; margin: 0 auto; background: var(--white); padding: 28px; border-radius: 8px; box-shadow: 0 4px 20px rgba(15, 29, 54, 0.05); border-top: 5px solid var(--navy); }
+        h2 { font-family: 'Cinzel', serif; color: var(--navy); margin: 0 0 6px 0; }
+        h3.sec { font-family: 'Cinzel', serif; color: var(--navy); font-size: 15px; margin: 24px 0 10px; border-bottom: 2px solid var(--gold); padding-bottom: 6px; }
+        .note-box { background: #f1f5f9; border-left: 4px solid var(--gold); padding: 10px 14px; border-radius: 6px; font-size: 12.5px; line-height: 1.7; margin: 10px 0 16px; color: #475569; }
+        .warn-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 14px; border-radius: 6px; font-size: 12.5px; margin-bottom: 14px; display: none; line-height: 1.6; }
+        .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
+        .controls label { font-size: 12px; font-weight: 700; color: var(--navy); display: block; margin-bottom: 4px; }
+        .controls select, .controls input[type="date"], .controls input[type="number"] { padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
+        .btn { border: none; padding: 10px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 13px; }
+        .btn-navy { background: var(--navy); color: #fff; } .btn-green { background: var(--success); color: #fff; } .btn-red { background: #C53030; color: #fff; } .btn-gold { background: var(--gold); color: var(--navy); }
+        .tax-box { background: #fffbeb; border: 1px solid #f59e0b; border-radius: 8px; padding: 12px 14px; font-size: 13px; line-height: 1.9; margin-bottom: 14px; }
+        .tax-box label { margin-right: 16px; cursor: pointer; font-weight: 600; white-space: nowrap; display: inline-block; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 8px; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-top: 4px solid var(--navy); border-radius: 8px; padding: 13px; text-align: center; }
+        .card.green { border-top-color: var(--success); } .card.gold { border-top-color: var(--gold); } .card.red { border-top-color: var(--danger); }
+        .card h4 { margin: 0 0 6px 0; font-size: 11px; color: #64748b; text-transform: uppercase; }
+        .card .v { font-size: 19px; font-weight: 800; color: var(--navy); }
+        .card small { display: block; color: #64748b; font-size: 11px; margin-top: 3px; }
+        table.rep { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        table.rep th, table.rep td { padding: 8px 10px; border: 1px solid #e2e8f0; text-align: left; vertical-align: middle; }
+        table.rep th { background: var(--navy); color: #fff; font-family: 'Cinzel', serif; font-size: 11.5px; white-space: nowrap; }
+        table.rep tr.total td { background: #f1f5f9; font-weight: 800; }
+        .money { font-weight: 700; white-space: nowrap; text-align: right; }
+        .empty { text-align: center; color: #64748b; padding: 18px; }
+        .scroll { overflow-x: auto; }
+        .gst-calc { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+        @media (max-width: 800px) { .container { padding: 14px !important; } }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <img src="velfincorp-logo.jpeg" alt="Logo" class="sidebar-logo">
+            <div class="sidebar-title">VEL FIN CORP</div>
+        </div>
+        <ul class="sidebar-menu">
+            <li><a href="dashboard.html"><i class="fas fa-home"></i> Main Dashboard</a></li>
+            <li><a href="borrowers-details.html"><i class="fas fa-users"></i> Borrower Details</a></li>
+            <li><a href="borrowers-report.html"><i class="fas fa-id-card"></i> Borrower Report</a></li>
+            <li><a href="creditvault.html"><i class="fas fa-file-invoice-dollar"></i> Credit Vault Loan</a></li>
+            <li><a href="personalloan.html"><i class="fas fa-hand-holding-usd"></i> Personal Loan</a></li>
+            <li><a href="payments.html"><i class="fas fa-money-bill-wave"></i> Payment Collection</a></li>
+            <li><a href="creditvault-report.html"><i class="fas fa-vault"></i> Credit Vault Report</a></li>
+            <li><a href="personalloan-report.html"><i class="fas fa-chart-line"></i> Personal Loan Report</a></li>
+            <li><a href="allpayments-report.html"><i class="fas fa-receipt"></i> All Payments Report</a></li>
+            <li><a href="defaulters-report.html"><i class="fas fa-exclamation-triangle"></i> Defaulters Report</a></li>
+            <li><a href="my-collection.html"><i class="fas fa-clipboard-list"></i> My Collection List</a></li>
+            <li><a href="collection-dashboard.html"><i class="fas fa-chart-pie"></i> Daily Collection</a></li>
+            <li><a href="noc.html"><i class="fas fa-certificate"></i> NOC / Loan Closure</a></li>
+            <li><a href="income-report.html" class="active"><i class="fas fa-file-invoice"></i> Income & GST Report</a></li>
+            <li><a href="mail-inbox.html"><i class="fas fa-envelope"></i> Support Mail Inbox</a></li>
+            <li><a href="reminders.html"><i class="fas fa-bell"></i> WhatsApp Reminders</a></li>
+            <li><a href="retailers.html"><i class="fas fa-store"></i> Retailers & Staff</a></li>
+            <li><a href="login.html"><i class="fas fa-key"></i> Access & Password</a></li>
+        </ul>
+        <div class="sidebar-footer">
+            <button onclick="handleLogout()" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="container">
+            <h2>Income & GST Report</h2>
+            <div class="note-box">
+                Choose a period to see what was collected (day / week / month wise), the <strong>late fee</strong>, and the <strong>fees on loans given</strong> in that period.
+                <strong>Interest and principal (EMI) are not taxable</strong> and are shown only for your reference. The tick-boxes below decide which items are treated as <strong>taxable fees</strong>; the GST working is for your auditor to confirm.
+                Fee amounts are calculated with the same rules the loan forms use <strong>For GST filing only:</strong> Credit Vault is counted as a flat ₹100 processing fee per loan, Personal Loan as a flat ₹50 processing fee per loan, plus the late fee collected. The loan forms keep their own fee rules; this page does not change them..
+            </div>
+            <div class="warn-box" id="warnBox"></div>
+
+            <div class="controls">
+                <div><label>Period</label>
+                    <select id="period" onchange="onPeriodChange()">
+                        <option value="today">Today</option>
+                        <option value="week">This week</option>
+                        <option value="month" selected>This month</option>
+                        <option value="lastmonth">Last month</option>
+                        <option value="6months">Last 6 months</option>
+                        <option value="year">This year (Jan - Dec)</option>
+                        <option value="fy">This financial year (Apr - Mar)</option>
+                        <option value="lastfy">Last financial year</option>
+                        <option value="custom">Custom dates</option>
+                    </select></div>
+                <div><label>From</label><input type="date" id="fromDate" onchange="markCustom()"></div>
+                <div><label>To</label><input type="date" id="toDate" onchange="markCustom()"></div>
+                <div><label>Group by</label>
+                    <select id="groupBy" onchange="render()">
+                        <option value="auto">Auto</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option>
+                    </select></div>
+                <button class="btn btn-navy" onclick="render()"><i class="fas fa-sync-alt"></i> Show</button>
+                <button class="btn btn-green" onclick="exportCSV()"><i class="fas fa-file-csv"></i> CSV</button>
+                <button class="btn btn-red" onclick="exportPDF()"><i class="fas fa-file-pdf"></i> PDF</button>
+                <button class="btn btn-gold" onclick="printReport()"><i class="fas fa-print"></i> Print</button>
+            </div>
+
+            <div class="tax-box">
+                <strong>Taxable fees (tick what is liable for GST):</strong><br>
+                <label><input type="checkbox" id="tProc" checked onchange="render()"> Credit Vault processing fee (₹100)</label>
+                <label><input type="checkbox" id="tDoc" checked onchange="render()"> Personal Loan processing fee (₹50)</label>
+                <label><input type="checkbox" id="tLate" checked onchange="render()"> Late fee collected</label><br>
+                GST rate % <input type="number" id="gstRate" value="18" min="0" max="40" step="0.5" style="width:70px; padding:6px;" onchange="render()">
+                &nbsp; Fees are
+                <select id="gstMode" onchange="render()" style="padding:6px;">
+                    <option value="extra">charged without GST (GST added on top)</option>
+                    <option value="included">inclusive of GST</option>
+                </select>
+            </div>
+
+            <div id="reportArea">
+                <div id="repTitle" style="font-weight:800; color:#0F1D36; font-size:15px; margin-bottom:10px;"></div>
+                <div class="cards" id="cards"></div>
+
+                <h3 class="sec">GST working (information for the auditor)</h3>
+                <div class="gst-calc" id="gstCalc"></div>
+
+                <h3 class="sec">Collections by period</h3>
+                <div class="scroll"><table class="rep"><thead><tr>
+                    <th>S.No</th><th>Period</th><th>Payments</th><th>Personal Loan EMI</th><th>Credit Vault EMI</th><th>Total EMI</th><th>Late Fee</th><th>Total Collected</th>
+                </tr></thead><tbody id="groupBody"></tbody></table></div>
+
+                <h3 class="sec">Fees on loans given in this period</h3>
+                <div class="scroll"><table class="rep"><thead><tr>
+                    <th>S.No</th><th>Loan date</th><th>Loan ID</th><th>Borrower</th><th>Type</th><th>Financed / Loan amount</th><th>Credit Vault processing fee</th><th>Personal Loan processing fee</th><th>Fees total</th>
+                </tr></thead><tbody id="feeBody"></tbody></table></div>
+
+                <h3 class="sec">Late fee collected in this period</h3>
+                <div class="scroll"><table class="rep"><thead><tr>
+                    <th>S.No</th><th>Date</th><th>Receipt</th><th>Borrower</th><th>Loan ID</th><th>Late Fee</th><th>Mode</th><th>Collected by</th>
+                </tr></thead><tbody id="lateBody"></tbody></table></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ===== Fee rules (same as the loan forms) ===== */
+        const FEE = { vaultProcessing: 100, personalProcessing: 50 };   // flat ₹ per loan (Credit Vault has ONE fee only: processing)
+
+        const C = window.VFC_COLLECTION;
+        let loans = [], payments = [];
+        let last = null;      // the figures currently on screen (used by CSV)
+
+        const amt = v => parseFloat(v) || 0;
+        const dayIso = d => C.toISO(d);
+        const inr = n => '₹' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        const dmy = iso => C.formatIndianDate(iso);
+
+        function warn(list) {
+            const b = document.getElementById('warnBox');
+            if (!list.length) { b.style.display = 'none'; return; }
+            b.style.display = 'block';
+            b.innerHTML = '<strong>Notice:</strong><br>' + list.map(C.esc).join('<br>');
+        }
+
+        async function loadAll() {
+            try {
+                const [l, p] = await Promise.all([window.vfcFetchAll(VFC_DB.LOANS_ID), window.vfcFetchAll(VFC_DB.PAYMENTS_ID)]);
+                loans = l; payments = p;
+                onPeriodChange();
+            } catch (err) {
+                console.error(err);
+                warn(['Data could not be loaded: ' + err.message]);
+            }
+        }
+
+        function onPeriodChange() {
+            const kind = document.getElementById('period').value;
+            if (kind !== 'custom') {
+                const r = window.vfcPeriodRange(kind);
+                document.getElementById('fromDate').value = r[0];
+                document.getElementById('toDate').value = r[1];
+            }
+            render();
+        }
+        function markCustom() { document.getElementById('period').value = 'custom'; render(); }
+
+        /* ---------- helpers ---------- */
+        function weekStartIso(iso) {
+            const d = C.parseFlexibleDate(iso);
+            const back = (d.getDay() + 6) % 7;
+            d.setDate(d.getDate() - back);
+            return dayIso(d);
+        }
+        function groupKey(iso, mode) {
+            if (mode === 'day') return iso;
+            if (mode === 'week') return weekStartIso(iso);
+            return iso.slice(0, 7);
+        }
+        function groupLabel(key, mode) {
+            if (mode === 'day') return dmy(key);
+            if (mode === 'week') { const s = C.parseFlexibleDate(key), e = new Date(s.getTime()); e.setDate(e.getDate() + 6); return dmy(s) + ' - ' + dmy(e); }
+            const [y, m] = key.split('-');
+            return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(m) - 1] + ' ' + y;
+        }
+
+        function feesOf(loan) {
+            const personal = C.isPersonalLoan(loan);
+            if (personal) return { personal: true, base: amt(loan.loan_amount), proc: 0, doc: FEE.personalProcessing };
+            const price = amt(loan.product_price), down = amt(loan.down_payment);
+            const financed = amt(loan.disbursed_amount) || (price > down ? price - down : 0);
+            return { personal: false, base: financed, proc: FEE.vaultProcessing, doc: 0 };
+        }
+
+        /* ---------- main ---------- */
+        function render() {
+            const from = document.getElementById('fromDate').value;
+            const to = document.getElementById('toDate').value;
+            if (!from || !to) return;
+            if (from > to) { warn(['"From" date is after the "To" date.']); return; }
+            warn([]);
+
+            // payments in the period
+            const pays = payments.filter(p => { const d = dayIso(p.payment_date || p.$createdAt); return d >= from && d <= to; });
+            const isPersonalPay = p => {
+                const l = loans.find(x => x.loan_id === p.loan_id);
+                return (l && C.isPersonalLoan(l)) || String(p.loan_id || '').toUpperCase().startsWith('VPL');
+            };
+            let emiPersonal = 0, emiVault = 0, late = 0;
+            pays.forEach(p => { if (isPersonalPay(p)) emiPersonal += amt(p.amount_paid); else emiVault += amt(p.amount_paid); late += amt(p.penalty_paid); });
+
+            // loans given in the period -> fees
+            const given = loans.filter(l => { if (l.status === 'PENDING') return false; const d = dayIso(l.loan_date || l.$createdAt); return d >= from && d <= to; })
+                               .sort((a, b) => C.parseFlexibleDate(a.loan_date || a.$createdAt) - C.parseFlexibleDate(b.loan_date || b.$createdAt));
+            let sProc = 0, sDoc = 0;
+            const feeRows = given.map(l => { const f = feesOf(l); sProc += f.proc; sDoc += f.doc; return { loan: l, f }; });
+
+            // taxable value & GST
+            const tProc = document.getElementById('tProc').checked,
+                  tDoc = document.getElementById('tDoc').checked, tLate = document.getElementById('tLate').checked;
+            const taxable = (tProc ? sProc : 0) + (tDoc ? sDoc : 0) + (tLate ? late : 0);
+            const rate = amt(document.getElementById('gstRate').value);
+            const included = document.getElementById('gstMode').value === 'included';
+            let base, gst;
+            if (included) { base = taxable / (1 + rate / 100); gst = taxable - base; } else { base = taxable; gst = taxable * rate / 100; }
+            const cgst = gst / 2, sgst = gst / 2;
+
+            // grouping
+            const days = Math.round((C.parseFlexibleDate(to) - C.parseFlexibleDate(from)) / 86400000) + 1;
+            let mode = document.getElementById('groupBy').value;
+            if (mode === 'auto') mode = days <= 35 ? 'day' : (days <= 130 ? 'week' : 'month');
+            const groups = {};
+            pays.forEach(p => {
+                const k = groupKey(dayIso(p.payment_date || p.$createdAt), mode);
+                const g = groups[k] = groups[k] || { n: 0, per: 0, vault: 0, late: 0 };
+                g.n++; g.late += amt(p.penalty_paid);
+                if (isPersonalPay(p)) g.per += amt(p.amount_paid); else g.vault += amt(p.amount_paid);
+            });
+            const keys = Object.keys(groups).sort();
+
+            last = { from, to, mode, pays, emiPersonal, emiVault, late, feeRows, sProc, sDoc, taxable, base, gst, cgst, sgst, rate, included, keys, groups };
+
+            document.getElementById('repTitle').textContent = 'Period: ' + dmy(from) + ' to ' + dmy(to) + '  (' + days + ' day' + (days === 1 ? '' : 's') + ')';
+
+            document.getElementById('cards').innerHTML = `
+                <div class="card green"><h4>Total collected</h4><div class="v">${inr(emiPersonal + emiVault + late)}</div><small>${pays.length} payments</small></div>
+                <div class="card"><h4>Personal Loan EMI</h4><div class="v">${inr(emiPersonal)}</div></div>
+                <div class="card"><h4>Credit Vault EMI</h4><div class="v">${inr(emiVault)}</div></div>
+                <div class="card gold"><h4>Late fee collected</h4><div class="v">${inr(late)}</div></div>
+                <div class="card gold"><h4>Fees on loans given</h4><div class="v">${inr(sProc + sDoc)}</div><small>${given.length} loans</small></div>
+                <div class="card red"><h4>Taxable value</h4><div class="v">${inr(taxable)}</div></div>`;
+
+            document.getElementById('gstCalc').innerHTML = `
+                <div class="card"><h4>Taxable value ${included ? '(before GST)' : ''}</h4><div class="v">${inr(base)}</div></div>
+                <div class="card"><h4>CGST ${(rate / 2)}%</h4><div class="v">${inr(cgst)}</div></div>
+                <div class="card"><h4>SGST ${(rate / 2)}%</h4><div class="v">${inr(sgst)}</div></div>
+                <div class="card red"><h4>Total GST</h4><div class="v">${inr(gst)}</div></div>
+                <div class="card"><h4>${included ? 'Fees incl. GST' : 'Fees + GST'}</h4><div class="v">${inr(included ? taxable : taxable + gst)}</div></div>`;
+
+            // collections by period
+            let gTot = { n: 0, per: 0, vault: 0, late: 0 };
+            document.getElementById('groupBody').innerHTML = keys.length ? keys.map((k, i) => {
+                const g = groups[k]; gTot.n += g.n; gTot.per += g.per; gTot.vault += g.vault; gTot.late += g.late;
+                return `<tr><td>${i + 1}</td><td>${C.esc(groupLabel(k, mode))}</td><td>${g.n}</td><td class="money">${inr(g.per)}</td><td class="money">${inr(g.vault)}</td>
+                        <td class="money">${inr(g.per + g.vault)}</td><td class="money">${inr(g.late)}</td><td class="money">${inr(g.per + g.vault + g.late)}</td></tr>`;
+            }).join('') + `<tr class="total"><td></td><td>TOTAL</td><td>${gTot.n}</td><td class="money">${inr(gTot.per)}</td><td class="money">${inr(gTot.vault)}</td><td class="money">${inr(gTot.per + gTot.vault)}</td><td class="money">${inr(gTot.late)}</td><td class="money">${inr(gTot.per + gTot.vault + gTot.late)}</td></tr>`
+                : '<tr><td colspan="8" class="empty">No payments in this period.</td></tr>';
+
+            // fees
+            document.getElementById('feeBody').innerHTML = feeRows.length ? feeRows.map((r, i) => `<tr>
+                <td>${i + 1}</td><td>${dmy(r.loan.loan_date || r.loan.$createdAt)}</td><td><strong>${C.esc(r.loan.loan_id)}</strong></td><td>${C.esc(r.loan.borrower_name)}</td>
+                <td>${r.f.personal ? 'Personal' : 'Credit Vault'}</td><td class="money">${inr(r.f.base)}</td>
+                <td class="money">${r.f.proc ? inr(r.f.proc) : '-'}</td><td class="money">${r.f.doc ? inr(r.f.doc) : '-'}</td>
+                <td class="money">${inr(r.f.proc + r.f.doc)}</td></tr>`).join('') +
+                `<tr class="total"><td></td><td colspan="5">TOTAL (${feeRows.length} loans)</td><td class="money">${inr(sProc)}</td><td class="money">${inr(sDoc)}</td><td class="money">${inr(sProc + sDoc)}</td></tr>`
+                : '<tr><td colspan="9" class="empty">No loans were given in this period.</td></tr>';
+
+            // late fee list
+            const lateRows = pays.filter(p => amt(p.penalty_paid) > 0)
+                .sort((a, b) => C.parseFlexibleDate(a.payment_date || a.$createdAt) - C.parseFlexibleDate(b.payment_date || b.$createdAt));
+            document.getElementById('lateBody').innerHTML = lateRows.length ? lateRows.map((p, i) => `<tr>
+                <td>${i + 1}</td><td>${dmy(p.payment_date || p.$createdAt)}</td><td>${C.esc(p.payment_id)}</td><td>${C.esc(p.borrower_name)}</td><td>${C.esc(p.loan_id)}</td>
+                <td class="money">${inr(amt(p.penalty_paid))}</td><td>${C.esc(p.payment_mode || '-')}</td><td>${C.esc(p.collected_by || 'Not recorded')}</td></tr>`).join('') +
+                `<tr class="total"><td></td><td colspan="4">TOTAL</td><td class="money">${inr(late)}</td><td colspan="2"></td></tr>`
+                : '<tr><td colspan="8" class="empty">No late fee was collected in this period.</td></tr>';
+        }
+
+        /* ---------- exports ---------- */
+        function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+        function exportCSV() {
+            if (!last) return;
+            const L = last, rows = [];
+            rows.push(['VEL FIN CORP - Income & GST Report']);
+            rows.push(['Period', dmy(L.from) + ' to ' + dmy(L.to)]);
+            rows.push([]);
+            rows.push(['SUMMARY']);
+            rows.push(['Personal Loan EMI collected', Math.round(L.emiPersonal)]);
+            rows.push(['Credit Vault EMI collected', Math.round(L.emiVault)]);
+            rows.push(['Late fee collected', Math.round(L.late)]);
+            rows.push(['Credit Vault processing fee on loans given', Math.round(L.sProc)]);
+            rows.push(['Personal Loan processing fee on loans given', Math.round(L.sDoc)]);
+            rows.push(['Taxable value (as ticked)', Math.round(L.taxable)]);
+            rows.push(['GST rate %', L.rate]);
+            rows.push(['Fees ' + (L.included ? 'inclusive of GST' : 'without GST')]);
+            rows.push(['Taxable value before GST', Math.round(L.base * 100) / 100]);
+            rows.push(['CGST', Math.round(L.cgst * 100) / 100]);
+            rows.push(['SGST', Math.round(L.sgst * 100) / 100]);
+            rows.push(['Total GST', Math.round(L.gst * 100) / 100]);
+            rows.push([]);
+            rows.push(['COLLECTIONS BY PERIOD (' + L.mode + ')']);
+            rows.push(['S.No', 'Period', 'Payments', 'Personal EMI', 'Credit Vault EMI', 'Total EMI', 'Late Fee', 'Total']);
+            L.keys.forEach((k, i) => { const g = L.groups[k]; rows.push([i + 1, groupLabel(k, L.mode), g.n, g.per, g.vault, g.per + g.vault, g.late, g.per + g.vault + g.late]); });
+            rows.push([]);
+            rows.push(['FEES ON LOANS GIVEN']);
+            rows.push(['S.No', 'Loan date', 'Loan ID', 'Borrower', 'Type', 'Financed / Loan amount', 'Credit Vault processing fee', 'Personal Loan processing fee', 'Fees total']);
+            L.feeRows.forEach((r, i) => rows.push([i + 1, dmy(r.loan.loan_date || r.loan.$createdAt), r.loan.loan_id, r.loan.borrower_name, r.f.personal ? 'Personal' : 'Credit Vault', r.f.base, r.f.proc, r.f.doc, r.f.proc + r.f.doc]));
+            rows.push([]);
+            rows.push(['LATE FEE COLLECTED']);
+            rows.push(['S.No', 'Date', 'Receipt', 'Borrower', 'Loan ID', 'Late Fee', 'Mode', 'Collected by']);
+            L.pays.filter(p => amt(p.penalty_paid) > 0).forEach((p, i) => rows.push([i + 1, dmy(p.payment_date || p.$createdAt), p.payment_id, p.borrower_name, p.loan_id, amt(p.penalty_paid), p.payment_mode || '', p.collected_by || 'Not recorded']));
+            const csv = rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'VelFinCorp_Income_GST_' + L.from + '_to_' + L.to + '.csv';
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        }
+
+        function reportHtml() {
+            return '<div style="font-family:Arial,sans-serif;"><h2 style="margin:0 0 4px 0; color:#0F1D36;">VEL FIN CORP - Income & GST Report</h2>' +
+                   document.getElementById('reportArea').innerHTML + '</div>';
+        }
+        async function exportPDF() {
+            if (!last) return;
+            const css = 'table{width:100%;border-collapse:collapse;font-size:10px;} th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:left;} th{background:#0F1D36;color:#fff;} .money{text-align:right;white-space:nowrap;} tr.total td{background:#f1f5f9;font-weight:bold;} .cards,.gst-calc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;} .card{border:1px solid #e2e8f0;border-top:3px solid #0F1D36;padding:6px;text-align:center;} .card h4{margin:0 0 3px 0;font-size:9px;color:#64748b;text-transform:uppercase;} .card .v{font-size:13px;font-weight:bold;} h3.sec{font-size:12px;color:#0F1D36;border-bottom:2px solid #C5A059;margin:14px 0 6px;padding-bottom:3px;} small{font-size:9px;color:#64748b;}';
+            await window.vfcPdf('<style>' + css + '</style>' + reportHtml(), { filename: 'VelFinCorp_Income_GST_' + last.from + '_to_' + last.to + '.pdf', orientation: 'landscape' });
+        }
+        function printReport() {
+            const w = window.open('', '_blank');
+            if (!w) { alert('Please allow pop-ups to print.'); return; }
+            w.document.write('<html><head><title>Income & GST Report</title><style>body{font-family:Arial,sans-serif;font-size:12px;} table{width:100%;border-collapse:collapse;} th,td{border:1px solid #999;padding:4px 6px;text-align:left;} th{background:#0F1D36;color:#fff;} .money{text-align:right;} tr.total td{background:#eee;font-weight:bold;} .cards,.gst-calc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;} .card{border:1px solid #ccc;padding:6px;text-align:center;} .card h4{margin:0;font-size:10px;} .card .v{font-weight:bold;} @page{size:A4 landscape;margin:10mm;}</style></head><body>' + reportHtml() + '</body></html>');
+            w.document.close(); w.focus();
+            setTimeout(() => w.print(), 400);
+        }
+
+        function handleLogout() {
+            sessionStorage.clear();
+            localStorage.removeItem('velfincorp_logged_user');
+            window.location.replace('login.html');
+        }
+
+        window.addEventListener('DOMContentLoaded', loadAll);
+    </script>
+</body>
+</html>
