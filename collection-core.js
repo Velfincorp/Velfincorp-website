@@ -200,6 +200,43 @@
             .sort((a, b) => new Date(b.$createdAt) - new Date(a.$createdAt))[0] || null;
     }
 
+    /* ============ Late fee still to pay (same rule as site_sync.py in the phone-lock MDM) ============
+       ONE late fee per late installment: an installment is late when it is still unpaid and its due date is before today,
+       or when it was paid AFTER its due date (payment made on / after LATE_FEE_FROM, so old history is not charged).
+       outstanding = late fees owed - late fees already collected (Live_Payments.penalty_paid). */
+    const LATE_FEE_FROM = '2026-11-30';    // keep equal to LATE_FEE_FROM in the MDM settings.py
+
+    function lateFeeStatus(loan, loanPayments, today) {
+        const type = String(loan.loan_type || 'Weekly').toLowerCase().includes('daily') ? 'daily' : 'weekly';
+        const step = type === 'daily' ? 1 : 7;
+        const emi = parseFloat(loan.installment_amount || 0);
+        let tenure = 10;
+        const tm = String(loan.tenure || '').match(/\d+/);
+        if (tm) tenure = parseInt(tm[0]);
+        const start = parseFlexibleDate(loan.loan_date || loan.$createdAt);
+        const from = parseFlexibleDate(LATE_FEE_FROM);
+        const each = penaltyEach(type, emi);
+        const plist = (loanPayments || []).map(p => ({
+            d: parseFlexibleDate(p.payment_date || p.$createdAt),
+            a: parseFloat(p.amount_paid || p.paid_amount || p.amount || 0) || 0
+        })).sort((x, y) => x.d - y.d);
+        const paidOn = {};
+        let cum = 0, k = 1;
+        plist.forEach(p => {
+            cum += p.a;
+            while (emi > 0 && k <= tenure && cum + 0.01 >= k * emi) { paidOn[k] = p.d; k++; }
+        });
+        let count = 0;
+        for (let i = 1; i <= tenure; i++) {
+            const due = new Date(start.getTime()); due.setDate(due.getDate() + i * step);
+            if (paidOn[i]) { if (paidOn[i] > due && paidOn[i] >= from) count++; }
+            else if (today > due) count++;
+        }
+        const owed = count * each;
+        const collected = (loanPayments || []).reduce((sum, p) => sum + (parseFloat(p.penalty_paid || 0) || 0), 0);
+        return { each, lateCount: count, owed, collected, outstanding: Math.max(0, owed - collected) };
+    }
+
     /* ============ Pre-close / Force-close (Credit Vault, weekly) - used by payments.html AND the borrower portal ============
        - set-up fee + processing fee are charged in full
        - interest is charged per WEEK used (a started week counts as a full week), minimum 3 weeks
@@ -246,6 +283,6 @@
         isPersonalLoan, loanKindText, paymentBelongsToLoan,
         penaltyEach, stageFor, computeDefaulterInfo, waOverdueLink, waOverdueText, daysTamil, installmentsTamil,
         isAutoFollowup, followupsForLoan, latestHumanFollowup, promiseStatus, activeAssignmentFor,
-        FORECLOSE, computeForeclosure
+        FORECLOSE, computeForeclosure, lateFeeStatus, LATE_FEE_FROM
     };
 })();
