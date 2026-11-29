@@ -387,14 +387,21 @@ window.vfcPdf = async function(source, opts) {
         await window.vfcHydratePhotos(sheet);          // photos -> data URLs so they are drawn in the PDF
         if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
         await new Promise(r => setTimeout(r, 150));
-        await html2pdf().from(sheet).set({
+        const worker = html2pdf().from(sheet).set({
             margin: opts.margin == null ? 8 : opts.margin,
             filename: opts.filename || 'VelFinCorp.pdf',
             image: { type: 'jpeg', quality: 0.98 },
             html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: widthPx + 40, backgroundColor: '#ffffff' },
             jsPDF: { unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' },
             pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.hist-item', '.dsec'] }
-        }).save();
+        });
+        if (opts.printWin) {
+            // "Print": show the finished fixed-width PDF in the tab that was opened by the button click (print from there)
+            const url = await worker.outputPdf('bloburl');
+            try { opts.printWin.location.href = url; } catch (e) { await worker.save(); }
+        } else {
+            await worker.save();
+        }
     } finally {
         wrap.remove();
     }
