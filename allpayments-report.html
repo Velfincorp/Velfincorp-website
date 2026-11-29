@@ -20,8 +20,10 @@
             const userRole = sessionStorage.getItem('velfincorp_role');
 
             window.addEventListener('pageshow', function(event) {
-                if (event.persisted || !sessionStorage.getItem('velfincorp_logged_user')) {
-                    window.location.replace('login.html');
+                if (!sessionStorage.getItem('velfincorp_logged_user')) {
+                    window.location.replace('login.html');          // really logged out
+                } else if (event.persisted) {
+                    window.location.reload();                       // came back with the Back button: just refresh, stay logged in
                 }
             });
 
@@ -127,7 +129,12 @@
                 <option value="">-Personal & Credit Vault-</option><option value="personal">Personal Loan</option><option value="vault">Credit Vault</option>
             </select>
             <select id="fPenalty" onchange="filterTable()" style="flex:1; min-width:150px; padding:10px; border:1px solid #cbd5e1; border-radius:6px;">
-                <option value="">-All payments-</option><option value="penalty">Penalty collected only</option>
+                <option value="">-All payments-</option><option value="penalty">Late Fee collected only</option>
+            </select>
+            <select id="fPeriod" onchange="applyPeriod()" style="flex:1; min-width:170px; padding:10px; border:1px solid #cbd5e1; border-radius:6px;">
+                <option value="">-Period (quick pick)-</option>
+                <option value="today">Today</option><option value="week">This week</option><option value="month">This month</option><option value="lastmonth">Last month</option>
+                <option value="6months">Last 6 months</option><option value="year">This year (Jan - Dec)</option><option value="fy">This financial year (Apr - Mar)</option><option value="lastfy">Last financial year</option>
             </select>
             <label style="display:flex; align-items:center; gap:6px; font-size:13px; color:#475569;">From <input type="date" id="fFrom" onchange="filterTable()" style="padding:9px; border:1px solid #cbd5e1; border-radius:6px;"></label>
             <label style="display:flex; align-items:center; gap:6px; font-size:13px; color:#475569;">To <input type="date" id="fTo" onchange="filterTable()" style="padding:9px; border:1px solid #cbd5e1; border-radius:6px;"></label>
@@ -148,7 +155,7 @@
                         <th>Amount Paid (₹)</th>
                         <th>Payment Date</th>
                         <th>Mode</th>
-                        <th>Penalty (₹)</th>
+                        <th>Late Fee (₹)</th>
                         <th>Collected By</th>
                     </tr>
                 </thead>
@@ -165,7 +172,7 @@
             <div class="modal-header">
                 <span>Payment Receipt & Financial Status</span>
                 <div class="modal-actions">
-                    <button class="btn-print" onclick="window.print()"><i class="fas fa-print"></i> Print</button>
+                    <button class="btn-print" onclick="printPDF()"><i class="fas fa-print"></i> Print</button>
                     <button class="btn-pdf" onclick="downloadPDF()"><i class="fas fa-file-pdf"></i> PDF</button>
                     <button class="close-btn" onclick="closeModal()">X</button>
                 </div>
@@ -324,8 +331,16 @@
                 tbody.appendChild(tr);
             });
 
+            let perTot = 0, vaultTot = 0, lateTot = 0;
+            payments.forEach(p => {
+                const e = parseFloat(p.amount_paid) || 0;
+                if (isPersonalPayment(p)) perTot += e; else vaultTot += e;
+                lateTot += parseFloat(p.penalty_paid) || 0;
+            });
+            const fmt = n => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             document.getElementById('summaryLine').innerHTML =
-                `Total Payments: ${payments.length} &nbsp;|&nbsp; Total Collected: <span>₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`;
+                `Total Payments: ${payments.length} &nbsp;|&nbsp; Total EMI Collected: <span>${fmt(total)}</span><br>` +
+                `Personal Loan EMI: <span>${fmt(perTot)}</span> &nbsp;|&nbsp; Credit Vault EMI: <span>${fmt(vaultTot)}</span> &nbsp;|&nbsp; Late Fee: <span>${fmt(lateTot)}</span>`;
         }
 
         function showPaymentDetails(p) {
@@ -347,7 +362,7 @@
                     <tr><td>Remaining Installment</td><td>${p.remaining_installment || '-'}</td></tr>
                     <tr><td>Payment Date</td><td>${formattedDate}</td></tr>
                     <tr><td>Payment Mode</td><td>${p.payment_mode || '-'}</td></tr>
-                    <tr><td>Penalty / Late Fee Collected</td><td>₹${p.penalty_paid || '0.00'}</td></tr>
+                    <tr><td>Late Fee Collected</td><td>₹${p.penalty_paid || '0.00'}</td></tr>
                     <tr><td>Collected By</td><td>${collectedByText(p)}</td></tr>
                     <tr><td>Delayed Details</td><td>${p.delayed_details || 'On Time'}</td></tr>
 
@@ -406,17 +421,25 @@
             });
         }
 
+        function applyPeriod() {
+            const k = document.getElementById('fPeriod').value;
+            const r = k ? window.vfcPeriodRange(k) : ['', ''];
+            document.getElementById('fFrom').value = r[0];
+            document.getElementById('fTo').value = r[1];
+            filterTable();
+        }
+
         function filterTable() { renderTable(currentFilteredPayments()); }
 
         function clearFilters() {
-            ['searchInput', 'fCollector', 'fMode', 'fCategory', 'fPenalty', 'fFrom', 'fTo'].forEach(id => { document.getElementById(id).value = ''; });
+            ['searchInput', 'fCollector', 'fMode', 'fCategory', 'fPenalty', 'fPeriod', 'fFrom', 'fTo'].forEach(id => { document.getElementById(id).value = ''; });
             filterTable();
         }
 
         function exportPaymentsCSV() {
             const list = currentFilteredPayments();
             if (!list.length) { alert('No payments to export.'); return; }
-            const head = ['S.No', 'Payment ID', 'Borrower', 'Loan ID', 'Phone', 'EMI Paid', 'Penalty', 'Date', 'Mode', 'Collected By'];
+            const head = ['S.No', 'Payment ID', 'Borrower', 'Loan ID', 'Phone', 'EMI Paid', 'Late Fee', 'Date', 'Mode', 'Collected By'];
             const rows = list.map((p, i) => [i + 1, p.payment_id, p.borrower_name, p.loan_id, p.phone_number, p.amount_paid, p.penalty_paid || '0', p.payment_date, p.payment_mode, p.collected_by || 'Not recorded']);
             const csv = [head].concat(rows).map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
             const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -427,7 +450,14 @@
             setTimeout(() => URL.revokeObjectURL(a.href), 2000);
         }
 
-        async function downloadPDF() {
+        /* Print = the same fixed-width PDF as the PDF button, opened in a new tab (print from there). Looks the same on phone and computer. */
+        function printPDF() {
+            let w = null;
+            try { w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:Arial;padding:20px;">Preparing the print copy...</p>'); } catch (e) { w = null; }
+            return downloadPDF(w);      // if the pop-up was blocked, the PDF is simply downloaded
+        }
+
+        async function downloadPDF(printWin) {
             const element = document.getElementById('printableArea');
             await window.vfcHydratePhotos(element);
             const actions = element.querySelector('.modal-actions');
@@ -448,13 +478,14 @@
                 jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
             };
 
-            html2pdf().from(element).set(opt).save().then(() => {
-                actions.style.display = 'flex';
-            }).catch(err => {
+            try {
+                await window.vfcPdf(element, { filename: opt.filename, orientation: 'portrait', printWin: printWin || null });
+            } catch (err) {
                 console.error("PDF Generation Error:", err);
+                alert("PDF Generation failed. Please try again.");
+            } finally {
                 actions.style.display = 'flex';
-                alert("PDF Generation failed. Please try using the Print button.");
-            });
+            }
         }
 
         function closeModal() {
