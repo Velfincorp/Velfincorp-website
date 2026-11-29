@@ -200,12 +200,52 @@
             .sort((a, b) => new Date(b.$createdAt) - new Date(a.$createdAt))[0] || null;
     }
 
+    /* ============ Pre-close / Force-close (Credit Vault, weekly) - used by payments.html AND the borrower portal ============
+       - set-up fee + processing fee are charged in full
+       - interest is charged per WEEK used (a started week counts as a full week), minimum 3 weeks
+       - extra pre-close charge 1% of the balance, only when closed before the last week
+       - late fee still due is shown separately */
+    const FORECLOSE = { setupPct: 4, procPct: 2.5, minWeeks: 3, chargePct: 1 };
+
+    function computeForeclosure(loan, totalPaid, dateISO, loanPayments) {
+        if (!loan || isPersonalLoan(loan)) return null;
+        if (String(loan.loan_type || 'Weekly').toLowerCase().includes('daily')) return null;
+        const T = parseFloat(loan.loan_amount) || 0;
+        let W = 0; const tm = String(loan.tenure || '').match(/\d+/); if (tm) W = parseInt(tm[0]);
+        let P = parseFloat(loan.disbursed_amount) || 0;
+        if (!P) { const pr = parseFloat(loan.product_price) || 0, dn = parseFloat(loan.down_payment) || 0; P = pr > dn ? pr - dn : 0; }
+        if (!(T > 0 && P > 0 && W > 0)) return null;
+        const fees = Math.round(P * (FORECLOSE.setupPct + FORECLOSE.procPct) / 100);
+        const interestTotal = Math.max(0, T - P - fees);
+        const start = parseFlexibleDate(loan.loan_date || loan.$createdAt);
+        const day = parseFlexibleDate(dateISO);
+        const days = Math.max(0, Math.round((day - start) / DAY_MS));
+        const weeksUsed = Math.min(W, Math.max(FORECLOSE.minWeeks, Math.ceil(days / 7)));
+        const interestCharged = Math.round(interestTotal * weeksUsed / W);
+        const dueToDate = P + fees + interestCharged;
+        const normalRemaining = Math.max(0, T - totalPaid);
+        const base = Math.max(0, dueToDate - totalPaid);
+        const early = weeksUsed < W;
+        const charge = early ? Math.round(base * FORECLOSE.chargePct / 100) : 0;
+        const amount = Math.round(Math.min(normalRemaining, base + charge));
+        // late fee still due (estimate): late fee of the missed installments minus late fee already collected
+        let lateEst = 0, lateCollected = 0;
+        try {
+            (loanPayments || []).forEach(p => { lateCollected += parseFloat(p.penalty_paid || 0) || 0; });
+            const info = computeDefaulterInfo(loan, loanPayments || [], day);
+            lateEst = info ? info.penalty : 0;
+        } catch (e) { lateEst = 0; }
+        const lateDue = Math.max(0, lateEst - lateCollected);
+        return { P, fees, interestTotal, W, days, weeksUsed, interestCharged, dueToDate, totalPaid, base, early, charge, normalRemaining, amount, lateEst, lateCollected, lateDue };
+    }
+
     window.VFC_COLLECTION = {
         PENALTY_RULES, STAGE_LIMITS, STAGE_INFO, TEMPLATES, OUTCOMES, DAY_MS,
         esc, rupees, normText, nameKey, last10,
         parseFlexibleDate, formatIndianDate, toISO, todayISO,
         isPersonalLoan, loanKindText, paymentBelongsToLoan,
         penaltyEach, stageFor, computeDefaulterInfo, waOverdueLink, waOverdueText, daysTamil, installmentsTamil,
-        isAutoFollowup, followupsForLoan, latestHumanFollowup, promiseStatus, activeAssignmentFor
+        isAutoFollowup, followupsForLoan, latestHumanFollowup, promiseStatus, activeAssignmentFor,
+        FORECLOSE, computeForeclosure
     };
 })();
