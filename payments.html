@@ -18,8 +18,10 @@
             const loggedUser = sessionStorage.getItem('velfincorp_logged_user');
             const userRole = sessionStorage.getItem('velfincorp_role');
             window.addEventListener('pageshow', function(event) {
-                if (event.persisted || !sessionStorage.getItem('velfincorp_logged_user')) {
-                    window.location.replace('login.html');
+                if (!sessionStorage.getItem('velfincorp_logged_user')) {
+                    window.location.replace('login.html');          // really logged out
+                } else if (event.persisted) {
+                    window.location.reload();                       // came back with the Back button: just refresh, stay logged in
                 }
             });
             const publicPages = ['index.html', 'login.html', 'contact.html', ''];
@@ -159,7 +161,7 @@
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label>Late Fee / Penalty Collected (₹) <small style="color:var(--gold);">(optional - extra amount, not part of the EMI)</small></label>
+                        <label>Late Fee Collected (₹) <small style="color:var(--gold);">(optional - extra amount, not part of the EMI)</small></label>
                         <input type="number" step="0.01" min="0" id="Penalty_Paid" value="0" placeholder="0.00">
                     </div>
                 </div>
@@ -562,7 +564,7 @@
                                 await window.appwriteDatabases.createDocument(
                                     VFC_DB.DB_ID, VFC_DB.PAYMENTS_ID, window.AppwriteID.unique(), basePayload
                                 );
-                                alert("Payment saved, but 'collected_by', 'collected_by_phone', 'penalty_paid' columns are missing in Live_Payments, so who collected / penalty could NOT be saved. Please add those columns in Appwrite.");
+                                alert("Payment saved, but 'collected_by', 'collected_by_phone', 'penalty_paid' columns are missing in Live_Payments, so who collected / the late fee could NOT be saved. Please add those columns in Appwrite.");
                             } else {
                                 throw colErr;
                             }
@@ -608,44 +610,36 @@
                     loanTypeDisp = (cat && prod) ? `${cat} (${prod})` : (prod || cat || ("Credit Vault Loan (" + loanType + ")"));
                 }
 
-                let templateName = "";
-                let customComponents = {};
-
-                if (isLoanFinished) {
-                    templateName = "vel_fin_loan_closed";
-                    customComponents = {
-                        customer_name: String(borrowerName), loan_id: String(loanId), loan_type: String(loanTypeDisp),
-                        paid_amount: String(paidAmount.toFixed(2)), pay_date: String(formattedPayDate),
-                        paid_installment: String(paidInst), remaining_installments: "0", balance_amount: "0.00"
-                    };
-                } else {
-                    templateName = "vel_fin_payment_receipt";
-                    customComponents = {
+                // The normal receipt (UTILITY template) is ALWAYS sent - also for the very last payment.
+                const F = window.VFC_FEATURES || {};
+                // The schedule is fixed by the loan start date (same weekday every week) and never shifts for early/late payments.
+                // If the oldest unpaid installment date is already in the past, say so (customer is behind the schedule).
+                const dueIsPast = !isLoanFinished && dueDateObj < parseFlexibleDate(paymentDateRaw);
+                const nextDueForReceipt = isLoanFinished ? 'கடன் முழுமையாக முடிந்தது'
+                    : (dueIsPast ? String(nextDueDateStr) + ' (நிலுவை)' : String(nextDueDateStr));
+                const outbox = [{
+                    templateName: 'vel_fin_payment_receipt',
+                    components: {
                         body_1: String(borrowerName), body_2: String(loanTypeDisp), body_3: String(paidAmount.toFixed(2)),
                         body_4: String(formattedPayDate), body_5: String(paidInst), body_6: String(remInst),
-                        body_7: String(balanceAmount.toFixed(2)), body_8: String(nextDueDateStr),
+                        body_7: String(balanceAmount.toFixed(2)), body_8: nextDueForReceipt,
                         body_9: String(paymentId), body_10: String(loanId)
-                    };
-                }
-
-                const functionPayload = {
-                    mobile: finalMobile, phone: finalMobile, to: finalMobile, recipient: finalMobile,
-                    template_name: templateName, templateName: templateName,
-                    components: customComponents, customComponents: customComponents
-                };
-
-                try {
-                    const execRes = await window.appwriteFunctions.createExecution('6adb02310009b131da2d', JSON.stringify(functionPayload));
-                    if (execRes.status === 'failed') {
-                        alert("Payment Saved (" + paymentId + ")! ஆனால் வாட்ஸ்அப் அனுப்புவதில் பிழை: " + (execRes.errors || execRes.responseBody));
-                    } else {
-                        alert("Payment " + paymentId + " saved to Cloud Database and WhatsApp receipt sent to " + finalMobile + "!" + (isLoanFinished ? "\nLoan fully paid - status changed to CLOSED." : ""));
                     }
-                } catch (error) {
-                    alert("Payment saved (" + paymentId + "), but automated WhatsApp dispatch failed: " + error.message);
+                }];
+                // Closing notice: only after the new UTILITY template is Approved and switched on in db.js (the old MARKETING one failed)
+                if (isLoanFinished && F.LOAN_CLOSED_MESSAGE) {
+                    outbox.push({
+                        templateName: F.LOAN_CLOSED_TEMPLATE,
+                        components: {
+                            body_1: String(borrowerName), body_2: String(loanId), body_3: String(loanTypeDisp),
+                            body_4: String(formattedPayDate), body_5: String((parseFloat(loan.loan_amount) || 0).toFixed(2))
+                        }
+                    });
                 }
 
                 resetFormAfterSubmit();
+                window.vfcToast('Payment ' + paymentId + ' saved' + (isLoanFinished ? ' - loan fully paid, status changed to CLOSED' : '') + '. Sending the WhatsApp receipt...', 'ok');
+                sendWhatsAppOutbox(outbox, finalMobile, paymentId);        // runs in the background - the screen is free at once
                 await loadActiveLoansFromAppwrite();
             } catch (err) {
                 console.error("Payment error:", err);
@@ -653,6 +647,24 @@
             } finally {
                 submitBtn.disabled = false;
                 submitBtn.innerHTML = SUBMIT_LABEL;
+            }
+        }
+
+        /* Sends the WhatsApp messages one by one WITHOUT making the user wait; the result appears as a small message */
+        async function sendWhatsAppOutbox(outbox, finalMobile, paymentId) {
+            for (const m of outbox) {
+                try {
+                    const payload = {
+                        mobile: finalMobile, phone: finalMobile, to: finalMobile, recipient: finalMobile,
+                        template_name: m.templateName, templateName: m.templateName,
+                        components: m.components, customComponents: m.components
+                    };
+                    const res = await window.appwriteFunctions.createExecution('6adb02310009b131da2d', JSON.stringify(payload));
+                    if (res && res.status === 'failed') throw new Error(res.errors || res.responseBody || 'failed');
+                    window.vfcToast('WhatsApp sent (' + m.templateName + ') for ' + paymentId, 'ok');
+                } catch (e) {
+                    window.vfcToast('Payment ' + paymentId + ' is saved, but the WhatsApp (' + m.templateName + ') failed: ' + e.message, 'err', 12000);
+                }
             }
         }
 
