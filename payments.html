@@ -152,7 +152,7 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label>Date *</label>
-                        <input type="date" id="Date_field" onchange="updateCalculations(); renderForeclosureBox()" required>
+                        <input type="date" id="Date_field" onchange="updateCalculations(); renderForeclosureBox(); showLateHint()" required>
                     </div>
                     <div class="form-group">
                         <label>Collected By</label>
@@ -162,7 +162,7 @@
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label>Late Fee Collected (₹) <small style="color:var(--gold);">(optional - extra amount, not part of the EMI)</small></label>
+                        <label>Late Fee Collected (₹) <small style="color:var(--gold);">(optional - extra amount, not part of the EMI)</small> <small id="lateHint" style="color:#C53030; font-weight:700;"></small></label>
                         <input type="number" step="0.01" min="0" id="Penalty_Paid" value="0" placeholder="0.00">
                     </div>
                 </div>
@@ -336,6 +336,18 @@
             return window.VFC_COLLECTION.computeForeclosure(loan, totalPaid, dateISO, selectedLoanPayments || []);
         }
 
+        /* shows how much late fee this customer still owes (same rule as the borrower portal and the phone-lock screen) */
+        function showLateHint() {
+            const el = document.getElementById('lateHint');
+            if (!el) return;
+            el.textContent = '';
+            try {
+                if (!selectedLoanData || !window.VFC_COLLECTION) return;
+                const st = window.VFC_COLLECTION.lateFeeStatus(selectedLoanData, selectedLoanPayments || [], window.VFC_COLLECTION.parseFlexibleDate(document.getElementById('Date_field').value));
+                if (st.outstanding > 0) el.textContent = '(Late fee due: ₹' + Math.round(st.outstanding).toLocaleString('en-IN') + ')';
+            } catch (e) { /* hint only */ }
+        }
+
         function renderForeclosureBox() {
             const box = document.getElementById('foreclosureBox');
             if (!box) return;
@@ -501,6 +513,7 @@
             cancelForeclosure(false);
             updateCalculations();
             renderForeclosureBox();
+            showLateHint();
         }
 
         function updateCalculations() {
@@ -691,6 +704,7 @@
                     }
                 }
                 if (!savedOk) return;
+                if (window.vfcPingMdm) window.vfcPingMdm();      // phone-lock server re-checks at once (unlock in seconds)
 
                 // Fully paid -> mark the loan CLOSED automatically
                 if (isLoanFinished && loan.$id) {
