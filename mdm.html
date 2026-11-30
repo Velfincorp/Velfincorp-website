@@ -131,7 +131,7 @@
                 <h2>Phone Lock (MDM)</h2>
                 <div>
                     <button class="btn btn-navy" id="btnRefresh" onclick="loadList()"><i class="fas fa-sync-alt"></i> Refresh</button>
-                    <button class="btn btn-grey" id="btnSync" onclick="syncNow()"><i class="fas fa-cloud-arrow-down"></i> Sync with Google</button>
+                    <button class="btn btn-grey" id="btnSync" onclick="syncNow()"><i class="fas fa-cloud-arrow-down"></i> Check all phones</button>
                     <button class="btn btn-grey" onclick="openHealth()"><i class="fas fa-stethoscope"></i> Health check</button>
                     <button class="btn btn-gold" onclick="openAdd()"><i class="fas fa-plus"></i> Add phone</button>
                 </div>
@@ -175,7 +175,7 @@
     <div class="modal" id="qrModal"><div class="modal-content qrbox">
         <h3 id="qrTitle">Enrollment QR</h3>
         <div id="qrCanvas"></div>
-        <p style="font-size:13px;color:#64748b">இந்த QR அந்த ஒரு phone-க்கு மட்டும், ஒரு முறை, 7 நாட்கள் வரை செல்லும். புதிய / factory reset phone-ல் Welcome screen-ஐ <b>6 முறை tap</b> செய்து QR-ஐ scan செய்யுங்கள்.</p>
+        <p style="font-size:13px;color:#64748b">இந்த QR அந்த ஒரு phone-க்கு மட்டும் (30 நாட்கள் வரை). புதிய / factory reset phone-ல் Welcome screen-ஐ <b>6 முறை tap</b> செய்து, Wi-Fi இணைத்து, QR-ஐ scan செய்யுங்கள்.</p>
         <p id="qrStatus" style="font-size:13px;font-weight:700"></p>
         <div class="modal-actions"><button class="btn btn-navy" onclick="closeQr()">Done</button></div>
     </div></div>
@@ -294,19 +294,20 @@
             let extra = '';
             if (d.sim_alert) extra += '<small class="sub bad">SIM changed: ' + esc(d.sim_now) + '</small>';
             else if (d.sim_now) extra += '<small class="sub">SIM: ' + esc(d.sim_now) + '</small>';
-            if (d.verified === -1) extra += '<small class="sub bad">IMEI does not match Google</small>';
-            if (d.enrolled) extra += '<small class="sub">' + (d.last_sync ? 'Last seen ' + esc(d.last_sync.replace('T', ' ').slice(0, 16)) + ' UTC' : 'Not reported yet') + '</small>';
+            if (d.verified === -1) extra += '<small class="sub bad">IMEI does not match the phone</small>';
+            if (d.enrolled) extra += '<small class="sub">' + (d.last_sync ? 'Last seen ' + esc(d.last_sync.replace('T', ' ').slice(0, 16)) + ' UTC' + (d.app_ver ? ' · app ' + esc(d.app_ver) : '') + (d.dev_info ? ' · ' + esc(d.dev_info) : '') : 'Not reported yet') + '</small>';
             let acts = '';
             if (d.status !== 'closed') {
                 if (!d.enrolled) acts += `<button class="btn btn-navy sm" onclick="showQr('${id}')"><i class="fas fa-qrcode"></i> Show QR</button>`;
                 else if (d.status === 'locked') acts += `<button class="btn btn-green sm" onclick="doAct('unlock','${id}',this)"><i class="fas fa-lock-open"></i> Unlock</button>`;
                 else acts += `<button class="btn btn-red sm" onclick="if(confirm('Lock this phone?'))doAct('lock','${id}',this)"><i class="fas fa-lock"></i> Lock</button>`;
+                if (d.enrolled) acts += `<button class="btn btn-grey sm" onclick="if(confirm('Phone reset / replaced? A new QR will be made and this phone must be set up again.'))reenroll('${id}')"><i class="fas fa-rotate"></i> Re-enroll</button>`;
                 acts += `<button class="btn btn-grey sm" onclick="openEdit('${id}')">Edit</button>`;
                 if (d.sim_alert) acts += `<button class="btn btn-grey sm" onclick="doAct('accept_sim','${id}',this)">Accept SIM</button>`;
                 acts += `<button class="btn btn-grey sm" onclick="if(confirm('Close the loan and remove ALL restrictions from this phone?'))doAct('close','${id}',this)">Close loan</button>`;
             }
             acts += `<button class="btn btn-grey sm" onclick="openHist('${id}')">History</button>`;
-            acts += `<button class="btn btn-grey sm" onclick="if(confirm('Remove this record? The phone stays enrolled in Google.'))doAct('delete','${id}',this)">Remove</button>`;
+            acts += `<button class="btn btn-grey sm" onclick="if(confirm('Remove this record? The phone keeps its lock app, but the website will no longer know it.'))doAct('delete','${id}',this)">Remove</button>`;
             return `<tr>
                 <td data-label="Customer"><div><b>${esc(d.customer_name)}</b><small class="sub">${esc(d.customer_phone || 'No number')}</small></div></td>
                 <td data-label="Phone"><div>${esc(d.brand_model || 'Model not set')}<small class="sub">IMEI ${esc(d.imei)}${d.imei2 ? '<br>IMEI 2 ' + esc(d.imei2) : ''}</small>${extra}</div></td>
@@ -324,11 +325,19 @@
             } catch (e) { toast(e.message, true); if (btn) btn.disabled = false; }
         }
 
+        async function reenroll(id) {
+            try {
+                await api({ action: 'reenroll', id });
+                await loadList();
+                showQr(id);
+            } catch (e) { toast(e.message, true); }
+        }
+
         async function syncNow() {
             const b = document.getElementById('btnSync'); b.disabled = true;
             try {
                 const r = await api({ action: 'sync' });
-                toast(`Checked ${r.phones} phone(s): ${r.new_phones || 0} new from website, ${r.linked} linked to Google, ${r.locked} locked, ${r.unlocked} unlocked.`);
+                toast(`Checked ${r.phones} phone(s): ${r.new_phones || 0} new from website, ${r.linked} connected, ${r.locked} locked, ${r.unlocked} unlocked.`);
                 await loadList();
             } catch (e) { toast(e.message, true); } finally { b.disabled = false; }
         }
