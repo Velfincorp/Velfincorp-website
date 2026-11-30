@@ -4,171 +4,424 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <title>Vel Fin Corp - Phone Console</title>
+    <title>Vel Fin Corp - Phone Lock (MDM)</title>
     <link rel="icon" type="image/jpeg" href="velfincorp-logo.jpeg">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/appwrite@14.0.1"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="db.js"></script>
+    <script>
+        (function() {
+            const loggedUser = sessionStorage.getItem('velfincorp_logged_user');
+            const userRole = sessionStorage.getItem('velfincorp_role');
+            window.addEventListener('pageshow', function(event) {
+                if (!sessionStorage.getItem('velfincorp_logged_user')) { window.location.replace('login.html'); }
+                else if (event.persisted) { window.location.reload(); }
+            });
+            if (!loggedUser || !userRole) { window.location.replace('login.html'); return; }
+            if (userRole !== 'admin') { window.location.replace('dashboard.html'); }   // Phone Lock = admin only
+        })();
+    </script>
     <style>
-        :root { --navy: #0F1D36; --gold: #C5A059; --bg: #F8F9FB; --text: #2D3748; --danger: #C53030; --success: #2F855A; --warn: #B7791F; }
-        * { box-sizing: border-box; }
-        body { font-family: 'Manrope', Arial, sans-serif; background: var(--bg); color: var(--text); margin: 0; }
-        .top { background: var(--navy); color: #fff; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 3px solid var(--gold); flex-wrap: wrap; }
-        .brand { display: flex; align-items: center; gap: 12px; font-family: 'Cinzel', serif; color: var(--gold); font-weight: 700; letter-spacing: 1px; }
-        .brand img { height: 38px; width: 38px; border-radius: 50%; border: 2px solid var(--gold); background: #fff; padding: 2px; object-fit: cover; }
-        .who { font-size: 13px; display: flex; gap: 12px; align-items: center; }
-        main { max-width: 1200px; margin: 22px auto; padding: 0 16px; }
-        .card { background: #fff; border-radius: 10px; border-top: 5px solid var(--navy); box-shadow: 0 4px 20px rgba(15,29,54,.06); padding: 22px; }
-        h2 { font-family: 'Cinzel', serif; color: var(--navy); margin: 0 0 14px; }
-        label { display: block; font-weight: 700; font-size: 13px; color: var(--navy); margin: 12px 0 6px; }
-        input, select { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; font-family: inherit; background: #fff; }
-        .btn { border: none; padding: 9px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 13px; font-family: inherit; }
-        .btn-gold { background: var(--gold); color: var(--navy); } .btn-navy { background: var(--navy); color: #fff; } .btn-grey { background: #e2e8f0; color: var(--navy); }
-        .btn:disabled { opacity: .55; cursor: wait; }
-        #loginBox { max-width: 400px; margin: 40px auto; }
-        .err { color: var(--danger); font-weight: 700; font-size: 13px; margin-top: 10px; min-height: 18px; }
-        .note { background: #f1f5f9; border-left: 4px solid var(--gold); padding: 10px 14px; border-radius: 6px; font-size: 12.5px; line-height: 1.7; margin-bottom: 16px; }
+        :root { --navy: #0F1D36; --gold: #C5A059; --bg-color: #F8F9FB; --text-main: #2D3748; --white: #FFFFFF; --danger: #C53030; --success: #2F855A; --warn: #B7791F; }
+        body { font-family: 'Manrope', Arial, sans-serif; background-color: var(--bg-color); color: var(--text-main); margin: 0; display: flex; min-height: 100vh; }
+        .sidebar { width: 260px; background-color: var(--navy); color: var(--white); display: flex; flex-direction: column; border-right: 3px solid var(--gold); position: fixed; height: 100vh; left: 0; top: 0; overflow-y: auto; z-index: 100; }
+        .sidebar-brand { padding: 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.1); }
+        .sidebar-logo { height: 40px; width: 40px; object-fit: cover; border-radius: 50%; border: 2px solid var(--gold); background: var(--white); padding: 2px; }
+        .sidebar-title { font-family: 'Cinzel', serif; font-size: 16px; font-weight: bold; color: var(--gold); letter-spacing: 1px; }
+        .sidebar-menu { list-style: none; padding: 15px 0; margin: 0; flex: 1; }
+        .sidebar-menu li a { display: flex; align-items: center; gap: 15px; padding: 12px 25px; color: #cbd5e1; text-decoration: none; font-size: 14px; font-weight: 500; transition: 0.3s; border-left: 4px solid transparent; }
+        .sidebar-menu li a:hover, .sidebar-menu li a.active { background-color: rgba(197,160,89,0.15); color: var(--gold); border-left-color: var(--gold); }
+        .sidebar-menu li a i { width: 20px; text-align: center; color: var(--gold); }
+        .sidebar-footer { padding: 20px; border-top: 1px solid rgba(255,255,255,0.1); text-align: center; }
+        .btn-logout { background-color: var(--danger); color: white; border: none; padding: 10px; width: 100%; border-radius: 6px; font-weight: bold; cursor: pointer; box-sizing: border-box; }
+        .main-content { margin-left: 260px; flex: 1; padding: 30px; box-sizing: border-box; min-width: 0; }
+        .container { max-width: 1500px; margin: 0 auto; background: var(--white); padding: 28px; border-radius: 8px; box-shadow: 0 4px 20px rgba(15,29,54,0.05); border-top: 5px solid var(--navy); }
+        .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px; }
+        h2 { font-family: 'Cinzel', serif; color: var(--navy); margin: 0; }
+        .btn { border: none; padding: 9px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 13px; }
+        .btn-gold { background: var(--gold); color: var(--navy); }
+        .btn-navy { background: var(--navy); color: #fff; }
+        .btn-green { background: var(--success); color: #fff; }
+        .btn-red { background: var(--danger); color: #fff; }
+        .btn-grey { background: #e2e8f0; color: var(--navy); }
+        .btn.sm { padding: 6px 11px; font-size: 12px; }
+        .btn:hover { opacity: 0.88; }
+        .btn:disabled { opacity: 0.55; cursor: wait; }
+        .rules-box { background: #f1f5f9; border-left: 4px solid var(--gold); padding: 12px 16px; border-radius: 6px; font-size: 12.5px; line-height: 1.8; margin-bottom: 18px; }
+        .warn-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 14px; border-radius: 6px; font-size: 13px; margin-bottom: 14px; display: none; line-height: 1.6; white-space: pre-wrap; }
+        .warn-box.info { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 18px; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-top: 4px solid var(--navy); border-radius: 8px; padding: 12px; text-align: center; cursor: pointer; }
+        .card.sel { box-shadow: 0 0 0 2px var(--gold); }
+        .card.red { border-top-color: var(--danger); } .card.amber { border-top-color: var(--warn); }
+        .card h4 { margin: 0 0 6px 0; font-size: 11px; color: #64748b; text-transform: uppercase; }
+        .card .v { font-size: 22px; font-weight: 800; color: var(--navy); }
+        .filters { display: flex; gap: 12px; margin-bottom: 14px; }
+        .filters input { flex: 1; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; box-sizing: border-box; }
         table { width: 100%; border-collapse: collapse; font-size: 13px; }
         th, td { padding: 9px; border: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
         th { background: var(--navy); color: #fff; font-family: 'Cinzel', serif; font-size: 12px; white-space: nowrap; }
-        small.sub { color: #64748b; display: block; font-weight: 500; } .bad { color: var(--danger); font-weight: 700; } .good { color: var(--success); font-weight: 700; }
+        tbody tr:hover { background: #f8fafc; }
+        small.sub { color: #64748b; font-weight: 500; display: block; }
+        .bad { color: var(--danger); font-weight: 700; } .good { color: var(--success); font-weight: 700; }
         .pill { display: inline-block; padding: 4px 11px; border-radius: 14px; color: #fff; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
         .pill.active { background: var(--success); } .pill.locked { background: var(--danger); } .pill.closed { background: #64748b; } .pill.wait { background: var(--warn); }
+        .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+        .empty { text-align: center; color: #64748b; padding: 40px; }
         .scroll { overflow-x: auto; }
-        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); align-items: center; justify-content: center; z-index: 5000; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 5000; }
         .modal.show { display: flex; }
-        .modal-content { background: #fff; width: 420px; max-width: 94%; max-height: 92vh; overflow: auto; border-radius: 10px; border-top: 5px solid var(--navy); padding: 22px; text-align: center; }
-        .row { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; } .row input { flex: 1; min-width: 200px; }
-        .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 11px 18px; border-radius: 8px; display: none; z-index: 9000; font-size: 13px; max-width: 90vw; }
+        .modal-content { background: #fff; width: 480px; max-width: 94%; max-height: 90vh; overflow-y: auto; padding: 24px; border-radius: 10px; border-top: 5px solid var(--navy); box-shadow: 0 8px 30px rgba(0,0,0,0.25); }
+        .modal-content h3 { font-family: 'Cinzel', serif; color: var(--navy); margin: 0 0 14px 0; }
+        .modal-content label { display: block; font-weight: 700; font-size: 13px; color: var(--navy); margin: 12px 0 6px; }
+        .modal-content input[type=text], .modal-content input[type=tel] { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; box-sizing: border-box; }
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+        .qrbox { text-align: center; } .qrbox #qrCanvas { display: inline-block; padding: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; }
+        .hist li { padding: 6px 0; border-bottom: 1px solid #eef2f7; font-size: 13px; list-style: none; } .hist ul { padding: 0; margin: 0; }
+        .chk { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #eef2f7; font-size: 13px; }
+        .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 11px 18px; border-radius: 8px; display: none; z-index: 9000; max-width: 90vw; font-size: 13px; }
         .toast.err { background: var(--danger); }
         @media (max-width: 800px) {
-            .rt thead { display: none; } .rt, .rt tbody, .rt tr, .rt td { display: block; width: 100%; }
-            .rt tr { border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 12px; background: #fff; }
-            .rt td { border: none; border-bottom: 1px solid #f1f5f9; padding: 8px 12px; } .rt td:last-child { border-bottom: none; }
+            .resp-table thead { display: none; }
+            .resp-table, .resp-table tbody, .resp-table tr, .resp-table td { display: block; width: 100%; box-sizing: border-box; }
+            .resp-table tr { border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 14px; padding: 4px 0; background: #fff; }
+            .resp-table td { border: none; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 8px 14px; text-align: right; }
+            .resp-table td::before { content: attr(data-label); font-weight: 700; color: #64748b; font-size: 12px; text-align: left; flex-shrink: 0; }
+            .resp-table td:last-child { border-bottom: none; justify-content: flex-end; }
+            .resp-table td:last-child::before { display: none; }
+            .container { padding: 14px !important; }
         }
     </style>
 </head>
 <body>
-<div class="top">
-    <div class="brand"><img src="velfincorp-logo.jpeg" alt=""> VEL FIN CORP &nbsp;<span style="color:#cbd5e1;font-family:Manrope;font-weight:600;letter-spacing:0">Phone Console</span></div>
-    <div class="who" id="who" style="display:none"><span id="whoName"></span><button class="btn btn-grey" onclick="logout()">Logout</button></div>
-</div>
-
-<main>
-    <!-- sign in -->
-    <div class="card" id="loginBox">
-        <h2>Sign in</h2>
-        <div class="note">Website-ல் பயன்படுத்தும் அதே mobile number + password.</div>
-        <label>Role</label>
-        <select id="role"><option value="retailer">Retailer</option><option value="staff">Staff</option></select>
-        <label>Mobile number (10 digits)</label>
-        <input id="mobile" inputmode="numeric" maxlength="10" autocomplete="username">
-        <label>Password</label>
-        <input id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
-        <button class="btn btn-gold" style="margin-top:16px;width:100%" id="loginBtn" onclick="doLogin()">Sign in</button>
-        <div class="err" id="loginErr"></div>
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <img src="velfincorp-logo.jpeg" alt="Logo" class="sidebar-logo">
+            <div class="sidebar-title">VEL FIN CORP</div>
+        </div>
+        <ul class="sidebar-menu">
+            <li><a href="dashboard.html"><i class="fas fa-home"></i> Main Dashboard</a></li>
+            <li><a href="borrowers-details.html"><i class="fas fa-users"></i> Borrower Details</a></li>
+            <li><a href="borrowers-report.html"><i class="fas fa-id-card"></i> Borrower Report</a></li>
+            <li><a href="creditvault.html"><i class="fas fa-file-invoice-dollar"></i> Credit Vault Loan</a></li>
+            <li><a href="personalloan.html"><i class="fas fa-hand-holding-usd"></i> Personal Loan</a></li>
+            <li><a href="payments.html"><i class="fas fa-money-bill-wave"></i> Payment Collection</a></li>
+            <li><a href="creditvault-report.html"><i class="fas fa-vault"></i> Credit Vault Report</a></li>
+            <li><a href="personalloan-report.html"><i class="fas fa-chart-line"></i> Personal Loan Report</a></li>
+            <li><a href="allpayments-report.html"><i class="fas fa-receipt"></i> All Payments Report</a></li>
+            <li><a href="defaulters-report.html"><i class="fas fa-exclamation-triangle"></i> Defaulters Report</a></li>
+            <li><a href="mdm.html" class="active"><i class="fas fa-lock"></i> Phone Lock (MDM)</a></li>
+            <li><a href="my-collection.html"><i class="fas fa-clipboard-list"></i> My Collection List</a></li>
+            <li><a href="collection-dashboard.html"><i class="fas fa-chart-pie"></i> Daily Collection</a></li>
+            <li><a href="mail-inbox.html"><i class="fas fa-envelope"></i> Support Mail Inbox</a></li>
+            <li><a href="reminders.html"><i class="fas fa-bell"></i> WhatsApp Reminders</a></li>
+            <li><a href="retailers.html"><i class="fas fa-store"></i> Retailers & Staff</a></li>
+            <li><a href="login.html"><i class="fas fa-key"></i> Access & Password</a></li>
+        </ul>
+        <div class="sidebar-footer">
+            <button onclick="handleLogout()" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
     </div>
 
-    <!-- retailer: QR finder -->
-    <div class="card" id="retailerBox" style="display:none">
-        <h2>Phone QR</h2>
-        <div class="note">நீங்கள் save செய்த Credit Vault loan-ன் <b>Loan ID</b> (உதா: VHL/001/2026) அல்லது phone-ன் <b>IMEI</b>-ஐ உள்ளிட்டால் அந்த phone-க்கான enrollment QR வரும்.
-        புதிய / factory reset phone-ல் Welcome screen-ஐ 6 முறை tap செய்து scan செய்யுங்கள்.</div>
-        <div class="row"><input id="findLoan" placeholder="Loan ID"><input id="findImei" placeholder="அல்லது IMEI" inputmode="numeric"><button class="btn btn-navy" onclick="findQr()">QR காட்டு</button></div>
+    <div class="main-content">
+        <div class="container">
+            <div class="header-row">
+                <h2>Phone Lock (MDM)</h2>
+                <div>
+                    <button class="btn btn-navy" id="btnRefresh" onclick="loadList()"><i class="fas fa-sync-alt"></i> Refresh</button>
+                    <button class="btn btn-grey" id="btnSync" onclick="syncNow()"><i class="fas fa-cloud-arrow-down"></i> Check all phones</button>
+                    <button class="btn btn-grey" onclick="openHealth()"><i class="fas fa-stethoscope"></i> Health check</button>
+                    <button class="btn btn-gold" onclick="openAdd()"><i class="fas fa-plus"></i> Add phone</button>
+                </div>
+            </div>
+
+            <div class="rules-box">
+                <b>Rules (தானாக நடக்கும்):</b> EMI <b>1 நாளுக்கு மேல்</b> தாமதம் (2-ஆம் நாள்) → phone LOCK. Lock screen-ல் EMI + late fee + மொத்தம் காட்டும்.
+                EMI <b>மற்றும்</b> late fee இரண்டும் website-ல் பதிவானால் → UNLOCK. Admin button-ல் போட்ட lock தானாக திறக்காது.
+                Phone-ஐ website loan-உடன் இணைப்பது: Credit Vault-ல் போட்ட <b>IMEI = இங்கே போடும் IMEI</b>.<br><b>புதிய Credit Vault Mobile Phone loan save ஆனதும் phone record + QR தானாக உருவாகும்</b> (Add phone தேவையில்லை).
+            </div>
+
+            <div class="warn-box" id="warnBox"></div>
+
+            <div class="cards" id="cards"></div>
+            <div class="filters"><input type="text" id="search" placeholder="பெயர் / mobile / IMEI / loan ID தேடுங்கள்..." oninput="render()"></div>
+
+            <div class="scroll">
+                <table class="resp-table">
+                    <thead><tr><th>Customer</th><th>Phone</th><th>Website loan (EMI / late fee)</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody id="tbody"><tr><td colspan="5" class="empty">Loading...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
-    <!-- staff: phone list (read only) -->
-    <div class="card" id="staffBox" style="display:none">
-        <h2>Phones</h2>
-        <div class="note">இங்கே phone-களின் நிலையை பார்க்கலாம் (Active / Locked / Overdue) மற்றும் QR காட்டலாம். Lock / Unlock admin மட்டும் செய்யலாம்.</div>
-        <div class="row"><input id="search" placeholder="பெயர் / mobile / IMEI / loan ID தேடுங்கள்..." oninput="render()"><button class="btn btn-navy" onclick="loadList()">Refresh</button></div>
-        <div class="scroll"><table class="rt">
-            <thead><tr><th>Customer</th><th>Phone</th><th>Website loan</th><th>Status</th><th></th></tr></thead>
-            <tbody id="tbody"><tr><td colspan="5">Loading...</td></tr></tbody>
-        </table></div>
-    </div>
-</main>
+    <!-- Add phone -->
+    <div class="modal" id="addModal"><div class="modal-content">
+        <h3>Add customer phone</h3>
+        <label>Customer name</label><input type="text" id="aName">
+        <label>Customer mobile</label><input type="tel" id="aPhone" inputmode="tel">
+        <label>IMEI 1 (*#06#)</label><input type="text" id="aImei" inputmode="numeric" maxlength="15">
+        <label>IMEI 2 (dual SIM, optional)</label><input type="text" id="aImei2" inputmode="numeric" maxlength="15">
+        <label>Brand / model</label><input type="text" id="aModel" placeholder="Redmi 13C">
+        <div class="modal-actions">
+            <button class="btn btn-grey" onclick="closeModal('addModal')">Cancel</button>
+            <button class="btn btn-navy" id="aSave" onclick="saveAdd()">Add &amp; show QR</button>
+        </div>
+    </div></div>
 
-<div class="modal" id="qrModal"><div class="modal-content">
-    <h2 id="qrTitle" style="font-size:17px">Enrollment QR</h2>
-    <div id="qrBox"></div>
-    <p style="font-size:12px;color:#64748b">இந்த ஒரு phone-க்கு மட்டும், ஒரு முறை, 7 நாட்கள். Welcome screen-ஐ <b>6 முறை tap</b> செய்து scan செய்யுங்கள்.</p>
-    <p id="qrStatus" style="font-size:13px;font-weight:700"></p>
-    <button class="btn btn-navy" onclick="closeQr()">Close</button>
-</div></div>
-<div class="toast" id="toast"></div>
+    <!-- QR -->
+    <div class="modal" id="qrModal"><div class="modal-content qrbox">
+        <h3 id="qrTitle">Enrollment QR</h3>
+        <div id="qrCanvas"></div>
+        <p style="font-size:13px;color:#64748b">இந்த QR அந்த ஒரு phone-க்கு மட்டும் (30 நாட்கள் வரை). புதிய / factory reset phone-ல் Welcome screen-ஐ <b>6 முறை tap</b> செய்து, Wi-Fi இணைத்து, QR-ஐ scan செய்யுங்கள்.</p>
+        <p id="qrStatus" style="font-size:13px;font-weight:700"></p>
+        <div class="modal-actions"><button class="btn btn-navy" onclick="closeQr()">Done</button></div>
+    </div></div>
 
-<script>
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const money = n => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
-    let DEVICES = [], qrTimer = null;
-    function toast(m, err) { const t = $('toast'); t.textContent = m; t.className = 'toast' + (err ? ' err' : ''); t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 6000); }
+    <!-- Edit -->
+    <div class="modal" id="editModal"><div class="modal-content">
+        <h3 id="eTitle">Edit</h3>
+        <label>Customer name</label><input type="text" id="eName">
+        <label>Customer mobile</label><input type="tel" id="ePhone">
+        <label>Brand / model</label><input type="text" id="eModel">
+        <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="eAuto"> Lock automatically when EMI is overdue</label>
+        <div class="modal-actions">
+            <button class="btn btn-grey" onclick="closeModal('editModal')">Cancel</button>
+            <button class="btn btn-navy" onclick="saveEdit()">Save</button>
+        </div>
+    </div></div>
 
-    function start() {
-        const s = window.vfcMdmSession();
-        if (!s) { $('loginBox').style.display = ''; $('retailerBox').style.display = 'none'; $('staffBox').style.display = 'none'; $('who').style.display = 'none'; return; }
-        $('loginBox').style.display = 'none'; $('who').style.display = 'flex'; $('whoName').textContent = (s.name || '') + ' (' + s.role + ')';
-        if (s.role === 'staff') { $('staffBox').style.display = ''; loadList(); } else { $('retailerBox').style.display = ''; }
-        const p = new URLSearchParams(location.search);
-        if (p.get('qr') || p.get('loan')) { $('findImei').value = p.get('qr') || ''; $('findLoan').value = p.get('loan') || ''; history.replaceState(null, '', location.pathname); findQr(); }
-    }
-    async function doLogin() {
-        const b = $('loginBtn'); b.disabled = true; $('loginErr').textContent = '';
-        try { await window.vfcMdmLogin($('mobile').value.trim(), $('role').value, $('pw').value); $('pw').value = ''; start(); }
-        catch (e) { $('loginErr').textContent = e.message; }
-        finally { b.disabled = false; }
-    }
-    function logout() { sessionStorage.removeItem('vfc_mdm_token'); start(); }
-    async function call(body) {
-        try { return await window.vfcMdmCall(body); }
-        catch (e) { if (e.auth) { logout(); toast('Session முடிந்துவிட்டது. மீண்டும் sign in செய்யுங்கள்.', true); } throw e; }
-    }
+    <!-- History -->
+    <div class="modal" id="histModal"><div class="modal-content hist">
+        <h3 id="hTitle">Activity</h3><ul id="hList"></ul>
+        <div class="modal-actions"><button class="btn btn-navy" onclick="closeModal('histModal')">Close</button></div>
+    </div></div>
 
-    async function loadList() {
-        try { const r = await call({ action: 'list' }); DEVICES = (r.devices || []).slice().reverse(); render(); }
-        catch (e) { $('tbody').innerHTML = '<tr><td colspan="5" class="bad">' + esc(e.message) + '</td></tr>'; }
-    }
-    function render() {
-        const q = $('search').value.trim().toLowerCase();
-        const rows = DEVICES.filter(d => !q || [d.customer_name, d.customer_phone, d.imei, d.imei2, d.loan_id, d.brand_model].join(' ').toLowerCase().includes(q));
-        $('tbody').innerHTML = rows.map(d => {
-            let loan = d.linked ? `<b>${esc(d.loan_id)}</b><small class="sub">${esc(d.loan_status)} · EMI ${money(d.emi)} · next due ${esc(d.due_date)}</small>` +
-                (d.overdue > 0 ? `<small class="sub bad">${d.overdue} days late · late fee ${money(d.late_fee)} · pay now ${money(d.pay_now)}</small>` : d.late_fee > 0 ? `<small class="sub bad">Late fee pending ${money(d.late_fee)}</small>` : '<small class="sub good">Nothing overdue</small>')
-                : '<span class="bad">No website loan linked</span>';
-            let pill = d.status === 'closed' ? '<span class="pill closed">Closed</span>' : !d.enrolled ? '<span class="pill wait">Not enrolled</span>' : d.status === 'locked' ? '<span class="pill locked">Locked</span>' : '<span class="pill active">Active</span>';
-            const act = (d.status !== 'closed' && !d.enrolled) ? `<button class="btn btn-navy" onclick="showQr('${esc(d.id)}','${esc(d.customer_name)}')">Show QR</button>` : '';
-            return `<tr><td><b>${esc(d.customer_name)}</b><small class="sub">${esc(d.customer_phone || '')}</small></td><td>${esc(d.brand_model || 'Model not set')}<small class="sub">IMEI ${esc(d.imei)}</small></td><td>${loan}</td><td>${pill}</td><td>${act}</td></tr>`;
-        }).join('') || '<tr><td colspan="5">No phones.</td></tr>';
-    }
+    <!-- Health -->
+    <div class="modal" id="healthModal"><div class="modal-content">
+        <h3>Health check</h3><div id="hcBody">Checking...</div>
+        <div class="modal-actions"><button class="btn btn-grey" onclick="openHealth()">Check again</button><button class="btn btn-navy" onclick="closeModal('healthModal')">Close</button></div>
+    </div></div>
 
-    async function findQr() {
-        const imei = $('findImei').value.replace(/\D/g, ''), loan = $('findLoan').value.trim();
-        if (!imei && !loan) { toast('Loan ID அல்லது IMEI உள்ளிடுங்கள்.', true); return; }
-        try { const r = await call({ action: 'ensure', imei: imei, loan_id: loan }); showQr(r.id, loan || imei); }
-        catch (e) { toast(e.message, true); }
-    }
-    async function showQr(id, label) {
-        try {
-            const q = await call({ action: 'qr', id: id });
-            $('qrTitle').textContent = 'Enrollment QR - ' + (q.customer || label || '');
-            const box = $('qrBox'); box.innerHTML = '';
-            const holder = document.createElement('div'); holder.style.cssText = 'display:inline-block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff';
-            box.appendChild(holder);
-            if (typeof QRCode === 'undefined') holder.textContent = 'QR library load ஆகவில்லை. Page-ஐ refresh செய்யவும்.';
-            else new QRCode(holder, { text: q.qr, width: 280, height: 280, correctLevel: QRCode.CorrectLevel.L });
-            $('qrStatus').textContent = 'Phone scan செய்யக் காத்திருக்கிறது...'; $('qrModal').classList.add('show');
-            stopQr(); let n = 0;
-            qrTimer = setInterval(async () => {
-                if (++n > 120) { stopQr(); return; }
-                try { const c = await window.vfcMdmCall({ action: 'check', id: id }); if (c.enrolled) { stopQr(); $('qrStatus').textContent = 'Phone enroll ஆகிவிட்டது! ✔'; $('qrStatus').style.color = '#2F855A'; } } catch (e) {}
-            }, 5000);
-        } catch (e) { toast(e.message, true); }
-    }
-    function stopQr() { if (qrTimer) { clearInterval(qrTimer); qrTimer = null; } }
-    function closeQr() { stopQr(); $('qrModal').classList.remove('show'); $('qrStatus').style.color = ''; if (window.vfcMdmSession() && window.vfcMdmSession().role === 'staff') loadList(); }
-    window.addEventListener('DOMContentLoaded', start);
-</script>
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const MDM_FUNCTION_ID = 'mdm-engine';     // the Function ID you give in Appwrite (see 1_START_HERE.txt)
+        let DEVICES = [], FILTER = 'all', qrTimer = null, editId = null, histMap = {};
+
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const money = n => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+        function toast(msg, err) { const t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 6000); }
+        function showBox(msg, info) { const b = document.getElementById('warnBox'); if (!msg) { b.style.display = 'none'; return; } b.textContent = msg; b.className = 'warn-box' + (info ? ' info' : ''); b.style.display = 'block'; }
+        const openModal = id => document.getElementById(id).classList.add('show');
+        const closeModal = id => document.getElementById(id).classList.remove('show');
+
+        async function api(body) {
+            const ex = await window.appwriteFunctions.createExecution(MDM_FUNCTION_ID, JSON.stringify(body), false, '/', 'POST', { 'content-type': 'application/json' });
+            let out;
+            try { out = JSON.parse(ex.responseBody || '{}'); }
+            catch (e) { throw new Error('Function reply is not readable. ' + String(ex.errors || ex.responseBody || '').slice(0, 300)); }
+            if (ex.status === 'failed' || ex.responseStatusCode >= 500) throw new Error(String(out.error || ex.errors || 'Function failed').slice(0, 400));
+            if (out.ok === false) throw new Error(out.error || 'Failed');
+            return out;
+        }
+
+        async function loadList() {
+            const btn = document.getElementById('btnRefresh'); btn.disabled = true;
+            try {
+                const r = await api({ action: 'list' });
+                DEVICES = r.devices || [];
+                showBox('');
+                render();
+            } catch (e) {
+                document.getElementById('tbody').innerHTML = '<tr><td colspan="5" class="empty">Could not load phones.</td></tr>';
+                showBox('Phones list load ஆகவில்லை: ' + e.message + '\n\n"Health check" பட்டனை அழுத்தி எது சரியில்லை என்று பாருங்கள். முதல் முறை என்றால் Health check திறந்தால் தானாக collection உருவாகும்.');
+            } finally { btn.disabled = false; }
+        }
+
+        function counts() {
+            return {
+                all: DEVICES.length,
+                locked: DEVICES.filter(d => d.status === 'locked').length,
+                overdue: DEVICES.filter(d => d.status !== 'closed' && d.overdue > 0).length,
+                wait: DEVICES.filter(d => d.status !== 'closed' && !d.enrolled).length,
+                attn: DEVICES.filter(d => d.sim_alert || d.verified === -1 || (d.linked && d.loan_status === 'CLOSED' && d.status !== 'closed') || (!d.linked && d.status !== 'closed')).length
+            };
+        }
+
+        function render() {
+            const c = counts();
+            const defs = [['all', 'All phones', c.all, ''], ['locked', 'Locked', c.locked, 'red'], ['overdue', 'Overdue EMI', c.overdue, 'amber'], ['wait', 'Not enrolled', c.wait, 'amber'], ['attn', 'Needs attention', c.attn, 'red']];
+            document.getElementById('cards').innerHTML = defs.map(x => `<div class="card ${x[3]} ${FILTER === x[0] ? 'sel' : ''}" onclick="setFilter('${x[0]}')"><h4>${x[1]}</h4><div class="v">${x[2]}</div></div>`).join('');
+            const q = document.getElementById('search').value.trim().toLowerCase();
+            const rows = DEVICES.filter(d => {
+                if (FILTER === 'locked' && d.status !== 'locked') return false;
+                if (FILTER === 'overdue' && !(d.status !== 'closed' && d.overdue > 0)) return false;
+                if (FILTER === 'wait' && !(d.status !== 'closed' && !d.enrolled)) return false;
+                if (FILTER === 'attn' && !(d.sim_alert || d.verified === -1 || (d.linked && d.loan_status === 'CLOSED' && d.status !== 'closed') || (!d.linked && d.status !== 'closed'))) return false;
+                if (!q) return true;
+                return [d.customer_name, d.customer_phone, d.imei, d.imei2, d.loan_id, d.brand_model].join(' ').toLowerCase().includes(q);
+            });
+            histMap = {}; DEVICES.forEach(d => histMap[d.id] = d);
+            const tb = document.getElementById('tbody');
+            if (!rows.length) { tb.innerHTML = '<tr><td colspan="5" class="empty">' + (DEVICES.length ? 'Nothing matches.' : '"Add phone" மூலம் முதல் phone-ஐ சேர்க்கவும்.') + '</td></tr>'; return; }
+            tb.innerHTML = rows.map(rowHtml).join('');
+        }
+
+        function setFilter(f) { FILTER = FILTER === f ? 'all' : f; render(); }
+
+        function rowHtml(d) {
+            const id = esc(d.id);
+            let loan;
+            if (d.linked) {
+                loan = `<b>${esc(d.loan_id)}</b> <small class="sub">${esc(d.loan_status)} · EMI ${money(d.emi)} · next due ${esc(d.due_date)}</small>`;
+                if (d.overdue > 0) loan += `<small class="sub bad">${d.overdue} days late · late fee ${money(d.late_fee)}</small><small class="sub bad">Pay now ${money(d.pay_now)}</small>`;
+                else if (d.late_fee > 0) loan += `<small class="sub bad">Late fee pending ${money(d.late_fee)}</small>`;
+                else loan += `<small class="sub good">Nothing overdue</small>`;
+                if (d.loan_status === 'CLOSED' && d.status !== 'closed') loan += `<small class="sub bad">Website loan CLOSED - "Close loan" ஐ அழுத்தி phone-ஐ விடுவிக்கவும்</small>`;
+            } else {
+                loan = `<span class="bad">No website loan has this IMEI</span><small class="sub">Credit Vault-ல் இந்த IMEI-ஓடு loan போடவும். அது வரை தானாக lock ஆகாது.</small>`;
+            }
+            let pill;
+            if (d.status === 'closed') pill = '<span class="pill closed">Closed</span>';
+            else if (!d.enrolled) pill = '<span class="pill wait">Not enrolled</span>';
+            else if (d.status === 'locked') pill = `<span class="pill locked">Locked</span><small class="sub">${d.lock_src === 'admin' ? 'by admin' : d.lock_src === 'imei' ? 'IMEI mismatch' : 'EMI overdue (auto)'}</small>`;
+            else pill = '<span class="pill active">Active</span>';
+            if (d.status !== 'closed' && !d.enrolled) pill += d.qr_ready ? '<small class="sub good">QR தயார் ✔</small>' : '<small class="sub">QR: "Show QR" அழுத்தவும்</small>';
+            if (!d.auto_lock && d.status !== 'closed') pill += '<small class="sub">Auto-lock OFF</small>';
+            let extra = '';
+            if (d.sim_alert) extra += '<small class="sub bad">SIM changed: ' + esc(d.sim_now) + '</small>';
+            else if (d.sim_now) extra += '<small class="sub">SIM: ' + esc(d.sim_now) + '</small>';
+            if (d.verified === -1) extra += '<small class="sub bad">IMEI does not match the phone</small>';
+            if (d.enrolled) extra += '<small class="sub">' + (d.last_sync ? 'Last seen ' + esc(d.last_sync.replace('T', ' ').slice(0, 16)) + ' UTC' + (d.app_ver ? ' · app ' + esc(d.app_ver) : '') + (d.dev_info ? ' · ' + esc(d.dev_info) : '') : 'Not reported yet') + '</small>';
+            let acts = '';
+            if (d.status !== 'closed') {
+                if (!d.enrolled) acts += `<button class="btn btn-navy sm" onclick="showQr('${id}')"><i class="fas fa-qrcode"></i> Show QR</button>`;
+                else if (d.status === 'locked') acts += `<button class="btn btn-green sm" onclick="doAct('unlock','${id}',this)"><i class="fas fa-lock-open"></i> Unlock</button>`;
+                else acts += `<button class="btn btn-red sm" onclick="if(confirm('Lock this phone?'))doAct('lock','${id}',this)"><i class="fas fa-lock"></i> Lock</button>`;
+                if (d.enrolled) acts += `<button class="btn btn-grey sm" onclick="if(confirm('Phone reset / replaced? A new QR will be made and this phone must be set up again.'))reenroll('${id}')"><i class="fas fa-rotate"></i> Re-enroll</button>`;
+                acts += `<button class="btn btn-grey sm" onclick="openEdit('${id}')">Edit</button>`;
+                if (d.sim_alert) acts += `<button class="btn btn-grey sm" onclick="doAct('accept_sim','${id}',this)">Accept SIM</button>`;
+                acts += `<button class="btn btn-grey sm" onclick="if(confirm('Close the loan and remove ALL restrictions from this phone?'))doAct('close','${id}',this)">Close loan</button>`;
+            }
+            acts += `<button class="btn btn-grey sm" onclick="openHist('${id}')">History</button>`;
+            acts += `<button class="btn btn-grey sm" onclick="if(confirm('Remove this record? The phone keeps its lock app, but the website will no longer know it.'))doAct('delete','${id}',this)">Remove</button>`;
+            return `<tr>
+                <td data-label="Customer"><div><b>${esc(d.customer_name)}</b><small class="sub">${esc(d.customer_phone || 'No number')}</small></div></td>
+                <td data-label="Phone"><div>${esc(d.brand_model || 'Model not set')}<small class="sub">IMEI ${esc(d.imei)}${d.imei2 ? '<br>IMEI 2 ' + esc(d.imei2) : ''}</small>${extra}</div></td>
+                <td data-label="Website loan"><div>${loan}</div></td>
+                <td data-label="Status"><div>${pill}</div></td>
+                <td data-label="Actions"><div class="acts">${acts}</div></td></tr>`;
+        }
+
+        async function doAct(action, id, btn) {
+            if (btn) btn.disabled = true;
+            try {
+                const r = await api({ action, id });
+                if (r.warning) toast(r.warning, true); else toast('Done.');
+                await loadList();
+            } catch (e) { toast(e.message, true); if (btn) btn.disabled = false; }
+        }
+
+        async function reenroll(id) {
+            try {
+                await api({ action: 'reenroll', id });
+                await loadList();
+                showQr(id);
+            } catch (e) { toast(e.message, true); }
+        }
+
+        async function syncNow() {
+            const b = document.getElementById('btnSync'); b.disabled = true;
+            try {
+                const r = await api({ action: 'sync' });
+                toast(`Checked ${r.phones} phone(s): ${r.new_phones || 0} new from website, ${r.linked} connected, ${r.locked} locked, ${r.unlocked} unlocked.`);
+                await loadList();
+            } catch (e) { toast(e.message, true); } finally { b.disabled = false; }
+        }
+
+        function openAdd() { ['aName', 'aPhone', 'aImei', 'aImei2', 'aModel'].forEach(i => document.getElementById(i).value = ''); openModal('addModal'); }
+        async function saveAdd() {
+            const b = document.getElementById('aSave'); b.disabled = true;
+            try {
+                const r = await api({ action: 'add', customer_name: aName.value, customer_phone: aPhone.value, imei: aImei.value, imei2: aImei2.value, brand_model: aModel.value });
+                closeModal('addModal');
+                toast(r.linked ? 'Added. Website loan ' + r.loan_id + ' இணைக்கப்பட்டது.' : 'Added. (இந்த IMEI-ஓடு website loan இன்னும் இல்லை.)');
+                await loadList();
+                showQr(r.id);
+            } catch (e) { toast(e.message, true); } finally { b.disabled = false; }
+        }
+
+        async function showQr(id) {
+            try {
+                const r = await api({ action: 'qr', id });
+                document.getElementById('qrTitle').textContent = 'Enrollment QR - ' + r.customer;
+                const box = document.getElementById('qrCanvas'); box.innerHTML = '';
+                if (typeof QRCode === 'undefined') { box.textContent = 'QR library load ஆகவில்லை. Page-ஐ refresh செய்யவும்.'; }
+                else new QRCode(box, { text: r.qr, width: 300, height: 300, correctLevel: QRCode.CorrectLevel.L });
+                const st = document.getElementById('qrStatus'); st.textContent = 'Phone scan செய்யக் காத்திருக்கிறது...';
+                openModal('qrModal');
+                stopQr(); let tries = 0;
+                qrTimer = setInterval(async () => {
+                    if (++tries > 90) { stopQr(); st.textContent = 'இன்னும் காத்திருக்கிறது - மூடிவிட்டு பிறகு பார்க்கலாம்.'; return; }
+                    try {
+                        const c = await api({ action: 'check', id });
+                        if (c.enrolled) { stopQr(); st.textContent = 'Phone enroll ஆகிவிட்டது!'; setTimeout(() => { closeModal('qrModal'); loadList(); }, 1200); }
+                    } catch (e) { }
+                }, 5000);
+            } catch (e) { toast(e.message, true); }
+        }
+        function stopQr() { if (qrTimer) { clearInterval(qrTimer); qrTimer = null; } }
+        function closeQr() { stopQr(); closeModal('qrModal'); loadList(); }
+
+        function openEdit(id) {
+            const d = histMap[id]; if (!d) return; editId = id;
+            eTitle.textContent = 'Edit ' + d.customer_name; eName.value = d.customer_name; ePhone.value = d.customer_phone; eModel.value = d.brand_model; eAuto.checked = !!d.auto_lock;
+            openModal('editModal');
+        }
+        async function saveEdit() {
+            try { await api({ action: 'edit', id: editId, customer_name: eName.value, customer_phone: ePhone.value, brand_model: eModel.value, auto_lock: eAuto.checked }); closeModal('editModal'); toast('Saved.'); await loadList(); }
+            catch (e) { toast(e.message, true); }
+        }
+        function openHist(id) {
+            const d = histMap[id]; if (!d) return;
+            hTitle.textContent = 'Activity - ' + d.customer_name;
+            hList.innerHTML = (d.events || []).map(e => `<li><small>${esc(e.ts)}</small> &nbsp;${esc(e.text)}</li>`).join('') || '<li>No activity yet.</li>';
+            openModal('histModal');
+        }
+
+        async function openHealth() {
+            openModal('healthModal'); const body = document.getElementById('hcBody'); body.textContent = 'Checking...';
+            try {
+                const r = await api({ action: 'status' });
+                body.innerHTML = r.checks.map(c => `<div class="chk"><b class="${c.ok ? 'good' : 'bad'}">${c.ok ? '✔' : '✘'}</b><div><b>${esc(c.name)}</b><small class="sub">${esc(c.detail)}</small></div></div>`).join('')
+                    + (r.all_ok ? '<p class="good">எல்லாம் சரி.</p>' : '<p class="bad">சிவப்பு உள்ளதை சரி செய்து மீண்டும் "Check again".</p>');
+            } catch (e) { body.innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; }
+        }
+
+        function handleLogout() {
+            sessionStorage.clear(); localStorage.removeItem('velfincorp_logged_user');
+            if (window.appwriteAccount) window.appwriteAccount.deleteSession('current').catch(() => {}).finally(() => window.location.replace('login.html'));
+            else window.location.replace('login.html');
+        }
+        async function handleDeepLink() {
+            const p = new URLSearchParams(location.search), imei = p.get('qr'), loan = p.get('loan');
+            if (!imei && !loan) return;
+            history.replaceState(null, '', location.pathname);
+            toast('Phone record தயாராகிறது...');
+            for (let i = 0; i < 4; i++) {
+                try {
+                    const r = await api({ action: 'ensure', imei: imei || '', loan_id: loan || '' });
+                    await loadList(); showQr(r.id); return;
+                } catch (e) {
+                    if (i === 3) { toast(e.message, true); return; }
+                    await new Promise(res => setTimeout(res, 2500));
+                }
+            }
+        }
+        window.addEventListener('DOMContentLoaded', () => { loadList().then(handleDeepLink); });
+    </script>
 </body>
 </html>
