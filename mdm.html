@@ -289,18 +289,19 @@
             else if (!d.enrolled) pill = '<span class="pill wait">Not enrolled</span>';
             else if (d.status === 'locked') pill = `<span class="pill locked">Locked</span><small class="sub">${d.lock_src === 'admin' ? 'by admin' : d.lock_src === 'imei' ? 'IMEI mismatch' : 'EMI overdue (auto)'}</small>`;
             else pill = '<span class="pill active">Active</span>';
+            if (d.enrolled && d.status !== 'closed' && d.phone_state) pill += d.phone_ok ? '<small class="sub good">Phone confirmed ✔</small>' : '<small class="sub bad">Phone-க்கு காத்திருக்கு…</small>';
             if (d.status !== 'closed' && !d.enrolled) pill += d.qr_ready ? '<small class="sub good">QR தயார் ✔</small>' : '<small class="sub">QR: "Show QR" அழுத்தவும்</small>';
             if (!d.auto_lock && d.status !== 'closed') pill += '<small class="sub">Auto-lock OFF</small>';
             let extra = '';
             if (d.sim_alert) extra += '<small class="sub bad">SIM changed: ' + esc(d.sim_now) + '</small>';
             else if (d.sim_now) extra += '<small class="sub">SIM: ' + esc(d.sim_now) + '</small>';
             if (d.verified === -1) extra += '<small class="sub bad">IMEI does not match the phone</small>';
-            if (d.enrolled) extra += '<small class="sub">' + (d.last_sync ? 'Last seen ' + esc(d.last_sync.replace('T', ' ').slice(0, 16)) + ' UTC' + (d.app_ver ? ' · app ' + esc(d.app_ver) : '') + (d.dev_info ? ' · ' + esc(d.dev_info) : '') : 'Not reported yet') + '</small>';
+            if (d.enrolled) extra += '<small class="sub">' + (d.last_sync ? 'Last seen ' + esc(d.last_sync.replace('T', ' ').slice(0, 16)) + ' UTC' + (d.app_ver ? ' · app ' + esc(d.app_ver) : '') + (d.dev_info ? ' · ' + esc(d.dev_info) : '') : 'Not reported yet') + (d.push ? ' · ⚡ push' : ' · no push') + '</small>';
             let acts = '';
             if (d.status !== 'closed') {
                 if (!d.enrolled) acts += `<button class="btn btn-navy sm" onclick="showQr('${id}')"><i class="fas fa-qrcode"></i> Show QR</button>`;
                 else if (d.status === 'locked') acts += `<button class="btn btn-green sm" onclick="doAct('unlock','${id}',this)"><i class="fas fa-lock-open"></i> Unlock</button>`;
-                else acts += `<button class="btn btn-red sm" onclick="if(confirm('Lock this phone?'))doAct('lock','${id}',this)"><i class="fas fa-lock"></i> Lock</button>`;
+                else acts += `<button class="btn btn-red sm" onclick="doAct('lock','${id}',this)"><i class="fas fa-lock"></i> Lock</button>`;
                 if (d.enrolled) acts += `<button class="btn btn-grey sm" onclick="if(confirm('Phone reset / replaced? A new QR will be made and this phone must be set up again.'))reenroll('${id}')"><i class="fas fa-rotate"></i> Re-enroll</button>`;
                 acts += `<button class="btn btn-grey sm" onclick="openEdit('${id}')">Edit</button>`;
                 if (d.sim_alert) acts += `<button class="btn btn-grey sm" onclick="doAct('accept_sim','${id}',this)">Accept SIM</button>`;
@@ -322,6 +323,10 @@
                 const r = await api({ action, id });
                 if (r.warning) toast(r.warning, true); else toast('Done.');
                 await loadList();
+                if (action === 'lock' || action === 'unlock') {
+                    // the phone answers in a second or two: refresh twice so "Phone confirmed ✔" appears by itself
+                    setTimeout(loadList, 4000); setTimeout(loadList, 15000);
+                }
             } catch (e) { toast(e.message, true); if (btn) btn.disabled = false; }
         }
 
