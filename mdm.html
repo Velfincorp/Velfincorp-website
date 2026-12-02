@@ -180,6 +180,19 @@
         <div class="modal-actions"><button class="btn btn-navy" onclick="closeQr()">Done</button></div>
     </div></div>
 
+    <!-- SMS lock / unlock -->
+    <div class="modal" id="smsModal"><div class="modal-content">
+        <h3 id="smsTitle">SMS</h3>
+        <p style="font-size:13px;color:#334155">Phone-ல் internet இல்லாதபோது இந்த SMS-ஐ customer-ன் SIM எண்ணுக்கு அனுப்புங்கள். Phone அதை தானே படித்து lock / unlock ஆகும். Website-லும் அதே நிலை பதிவாகிவிட்டது.</p>
+        <textarea id="smsText" readonly rows="4" style="width:100%;font-family:monospace;font-size:15px;font-weight:700;padding:10px;border:1px solid #cbd5e1;border-radius:8px"></textarea>
+        <p style="font-size:12px;color:#64748b">அனுப்ப வேண்டிய எண்: <b id="smsTo"></b>. ஒவ்வொரு SMS-ம் ஒரு முறை மட்டுமே வேலை செய்யும் (பழைய SMS-ஐ மறுபடி அனுப்பினால் பயன் இல்லை).</p>
+        <div class="modal-actions">
+            <button class="btn btn-grey" onclick="copySms()">Copy</button>
+            <a class="btn btn-navy" id="smsOpen" href="#">SMS app-ல் திற</a>
+            <button class="btn btn-grey" onclick="closeModal('smsModal');loadList()">Close</button>
+        </div>
+    </div></div>
+
     <!-- Edit -->
     <div class="modal" id="editModal"><div class="modal-content">
         <h3 id="eTitle">Edit</h3>
@@ -293,6 +306,9 @@
             if (d.status !== 'closed' && !d.enrolled) pill += d.qr_ready ? '<small class="sub good">QR தயார் ✔</small>' : '<small class="sub">QR: "Show QR" அழுத்தவும்</small>';
             if (!d.auto_lock && d.status !== 'closed') pill += '<small class="sub">Auto-lock OFF</small>';
             let extra = '';
+            if (d.loc) extra += '<small class="sub"><i class="fas fa-location-dot"></i> <a href="https://www.google.com/maps?q=' + d.loc.lat + ',' + d.loc.lon + '" target="_blank" rel="noopener">Last location</a> · ' + esc(String(d.loc.at || '').replace('T', ' ').slice(0, 16)) + ' UTC · ±' + d.loc.acc + ' m</small>';
+            if (d.want_loc) extra += '<small class="sub">📍 Location கேட்கப்பட்டது… phone பதில் சொல்லும் வரை காத்திருக்கு</small>';
+            if (d.alert) extra += '<small class="sub">✉ Phone-ல் உள்ள செய்தி: ' + esc(d.alert) + '</small>';
             if (d.sim_alert) extra += '<small class="sub bad">SIM changed: ' + esc(d.sim_now) + '</small>';
             else if (d.sim_now) extra += '<small class="sub">SIM: ' + esc(d.sim_now) + '</small>';
             if (d.verified === -1) extra += '<small class="sub bad">IMEI does not match the phone</small>';
@@ -302,6 +318,8 @@
                 if (!d.enrolled) acts += `<button class="btn btn-navy sm" onclick="showQr('${id}')"><i class="fas fa-qrcode"></i> Show QR</button>`;
                 else if (d.status === 'locked') acts += `<button class="btn btn-green sm" onclick="doAct('unlock','${id}',this)"><i class="fas fa-lock-open"></i> Unlock</button>`;
                 else acts += `<button class="btn btn-red sm" onclick="doAct('lock','${id}',this)"><i class="fas fa-lock"></i> Lock</button>`;
+                if (d.enrolled) acts += `<button class="btn btn-grey sm" onclick="sendAlert('${id}')"><i class="fas fa-bell"></i> Message</button><button class="btn btn-grey sm" onclick="doAct('locate','${id}',this)"><i class="fas fa-location-dot"></i> Find phone</button>`;
+                if (d.enrolled) acts += `<button class="btn btn-grey sm" title="Internet இல்லாத phone-க்கு SMS மூலம்" onclick="smsCmd('${id}','${d.status === 'locked' ? 'unlock' : 'lock'}')"><i class="fas fa-message"></i> SMS ${d.status === 'locked' ? 'unlock' : 'lock'}</button>`;
                 if (d.enrolled) acts += `<button class="btn btn-grey sm" onclick="if(confirm('Phone reset / replaced? A new QR will be made and this phone must be set up again.'))reenroll('${id}')"><i class="fas fa-rotate"></i> Re-enroll</button>`;
                 acts += `<button class="btn btn-grey sm" onclick="openEdit('${id}')">Edit</button>`;
                 if (d.sim_alert) acts += `<button class="btn btn-grey sm" onclick="doAct('accept_sim','${id}',this)">Accept SIM</button>`;
@@ -323,11 +341,36 @@
                 const r = await api({ action, id });
                 if (r.warning) toast(r.warning, true); else toast('Done.');
                 await loadList();
+                if (action === 'locate') { setTimeout(loadList, 5000); setTimeout(loadList, 20000); }
                 if (action === 'lock' || action === 'unlock') {
                     // the phone answers in a second or two: refresh twice so "Phone confirmed ✔" appears by itself
                     setTimeout(loadList, 4000); setTimeout(loadList, 15000);
                 }
             } catch (e) { toast(e.message, true); if (btn) btn.disabled = false; }
+        }
+
+        async function sendAlert(id) {
+            const t = prompt('Customer phone-ல் காட்ட வேண்டிய செய்தி (காலியா விட்டால் பழைய செய்தி நீங்கும்):', 'நாளை உங்கள் EMI நாள். தயவு செய்து செலுத்தவும். - Vel Fin Corp');
+            if (t === null) return;
+            try { await api({ action: 'alert', id, text: t }); toast('செய்தி அனுப்பப்பட்டது.'); loadList(); } catch (e) { toast(e.message, true); }
+        }
+
+        async function smsCmd(id, cmd) {
+            if (!confirm(cmd === 'lock' ? 'SMS மூலம் LOCK: இந்த phone-ஐ இப்போது lock செய்து, அதற்கான SMS-ஐ உருவாக்கவா?' : 'SMS மூலம் UNLOCK: இந்த phone-ஐ unlock செய்து, அதற்கான SMS-ஐ உருவாக்கவா?')) return;
+            try {
+                const r = await api({ action: 'sms_cmd', id, cmd });
+                document.getElementById('smsTitle').textContent = (cmd === 'lock' ? 'LOCK' : 'UNLOCK') + ' SMS';
+                document.getElementById('smsText').value = r.text + (r.pin ? '\n\nOffline PIN (customer lock screen-ல் type செய்ய): ' + r.pin : '');
+                document.getElementById('smsTo').textContent = r.to || '(customer mobile எண் Edit-ல் சேர்க்கவும்)';
+                document.getElementById('smsOpen').href = 'sms:' + (r.to || '') + '?body=' + encodeURIComponent(r.text);
+                openModal('smsModal');
+                loadList();
+            } catch (e) { toast(e.message, true); }
+        }
+        function copySms() {
+            const t = document.getElementById('smsText'); const one = t.value.split('\n')[0];
+            try { navigator.clipboard.writeText(one); } catch (e) { t.select(); document.execCommand('copy'); }
+            toast('Copied.');
         }
 
         async function reenroll(id) {
@@ -370,12 +413,12 @@
                 openModal('qrModal');
                 stopQr(); let tries = 0;
                 qrTimer = setInterval(async () => {
-                    if (++tries > 90) { stopQr(); st.textContent = 'இன்னும் காத்திருக்கிறது - மூடிவிட்டு பிறகு பார்க்கலாம்.'; return; }
+                    if (++tries > 200) { stopQr(); st.textContent = 'இன்னும் காத்திருக்கிறது - மூடிவிட்டு பிறகு பார்க்கலாம்.'; return; }
                     try {
                         const c = await api({ action: 'check', id });
                         if (c.enrolled) { stopQr(); st.textContent = 'Phone enroll ஆகிவிட்டது!'; setTimeout(() => { closeModal('qrModal'); loadList(); }, 1200); }
                     } catch (e) { }
-                }, 5000);
+                }, 2000);
             } catch (e) { toast(e.message, true); }
         }
         function stopQr() { if (qrTimer) { clearInterval(qrTimer); qrTimer = null; } }
