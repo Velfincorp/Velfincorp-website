@@ -312,7 +312,7 @@
             if (d.sim_alert) extra += '<small class="sub bad">SIM changed: ' + esc(d.sim_now) + '</small>';
             else if (d.sim_now) extra += '<small class="sub">SIM: ' + esc(d.sim_now) + '</small>';
             if (d.verified === -1) extra += '<small class="sub bad">IMEI does not match the phone</small>';
-            if (d.enrolled) extra += '<small class="sub">' + (d.last_sync ? 'Last seen ' + esc(d.last_sync.replace('T', ' ').slice(0, 16)) + ' UTC' + (d.app_ver ? ' · app ' + esc(d.app_ver) : '') + (d.dev_info ? ' · ' + esc(d.dev_info) : '') : 'Not reported yet') + (d.push ? ' · ⚡ push' : ' · no push') + '</small>';
+            if (d.enrolled) extra += '<small class="sub">' + (d.last_sync ? 'Last seen ' + esc(d.last_sync.replace('T', ' ').slice(0, 16)) + ' UTC' + (d.app_ver ? ' · app ' + esc(d.app_ver) : '') + (d.dev_info ? ' · ' + esc(d.dev_info) : '') : 'Not reported yet') + (d.push ? ' · ⚡ push' : ' · no push') + '</small>' + (d.push_err ? '<small class="sub bad">Push error: ' + esc(d.push_err) + '</small>' : '');
             let acts = '';
             if (d.status !== 'closed') {
                 if (!d.enrolled) acts += `<button class="btn btn-navy sm" onclick="showQr('${id}')"><i class="fas fa-qrcode"></i> Show QR</button>`;
