@@ -308,8 +308,12 @@ function bcConfidence(s) { return s >= 6 ? 'High' : (s >= 4 ? 'Medium' : 'Low');
                 return { loan, ...r };
             }).filter(x => x.score >= 3).sort((a, b) => b.score - a.score).slice(0, 3);
             // the same amount on the same day already in Live_Payments for a candidate loan (entered by hand, no UTR)?
-            const maybe = cands.find(c => PAYS.some(p => p.loan_id === c.loan.loan_id && !p.utr && bcNum(p.amount_paid) === t.credit && String(p.payment_date || '').slice(0, 10) === t.date));
-            return { state: maybe ? 'maybe' : 'todo', cands, maybe };
+            // already entered BY HAND (no UTR)? same amount, entered with the same date or +-2 days, for any loan
+            const dayMs = 86400000, tt = new Date(t.date + 'T00:00:00').getTime();
+            const hints = PAYS.filter(p => !p.utr && bcNum(p.amount_paid) === t.credit && p.payment_date &&
+                Math.abs(new Date(String(p.payment_date).slice(0, 10) + 'T00:00:00').getTime() - tt) <= 2 * dayMs).slice(0, 3);
+            const maybe = hints.find(h => cands.some(c => c.loan.loan_id === h.loan_id && String(h.payment_date).slice(0, 10) === t.date));
+            return { state: maybe ? 'maybe' : 'todo', cands, maybe, hints };
         }
 
         /* the customer paid from another account: find the loan yourself, then record with the same prefilled UTR */
@@ -353,7 +357,8 @@ function bcConfidence(s) { return s >= 6 ? 'High' : (s >= 4 ? 'Medium' : 'Low');
                 if (TAB === 'done') mid = '<span class="pill ok">Recorded</span> ' + esc(r.a.hit.payment_id || '') + '<br><span class="muted">' + esc(r.a.hit.loan_id || '') + ' &middot; ' + esc(r.a.hit.borrower_name || '') + '</span>';
                 else if (t.kind !== 'upi') mid = '<span class="muted">' + esc(t.desc) + '</span><br><span class="muted">Not a customer UPI payment - record it by hand in Payment Collection if it is an EMI.</span>';
                 else {
-                    if (r.a.state === 'maybe') mid += '<span class="pill maybe">Probably already entered by hand</span> <span class="muted">(same loan, date and amount exist without UTR)</span><br>';
+                    if (r.a.hints && r.a.hints.length) mid += '<div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:6px;padding:6px 9px;margin-bottom:8px;font-size:12px;color:#92400e;"><b>' + (r.a.state === 'maybe' ? 'Probably already entered by hand' : 'Check - same amount already entered by hand') + '</b><br>' +
+                        r.a.hints.map(h => esc(h.payment_id || '') + ' &middot; ' + esc(h.loan_id || '') + ' &middot; ' + esc(h.borrower_name || '') + ' &middot; ' + esc(String(h.payment_date).slice(0, 10).split('-').reverse().join('-'))).join('<br>') + '</div>';
                     mid += r.a.cands.length ? r.a.cands.map(c => {
                         const q = 'payments.html?loan=' + encodeURIComponent(c.loan.loan_id) + '&name=' + encodeURIComponent(c.loan.borrower_name || '') + '&amount=' + t.credit + '&date=' + t.date + '&utr=' + encodeURIComponent(t.utr);
                         const cls = c.score >= 6 ? 'hi' : (c.score >= 4 ? 'md' : 'lo');
