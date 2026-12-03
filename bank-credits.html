@@ -248,6 +248,14 @@ function bcConfidence(s) { return s >= 6 ? 'High' : (s >= 4 ? 'Medium' : 'Low');
         function ignoredSet() { try { return new Set(JSON.parse(localStorage.getItem('vfc_bank_ignored') || '[]')); } catch (e) { return new Set(); } }
         function saveIgnored(set) { try { localStorage.setItem('vfc_bank_ignored', JSON.stringify([...set])); } catch (e) {} }
         function keyOf(t) { return t.utr || (t.date + '|' + t.credit + '|' + (t.key || '')); }
+        /* "this payer id belongs to this loan" - remembered in this browser after you record a payment from it */
+        function aliasMap() { try { return JSON.parse(localStorage.getItem('vfc_bank_alias') || '{}'); } catch (e) { return {}; } }
+        function rememberPayer(payerId, loanId) {
+            const id = String(payerId || '').toLowerCase().trim();
+            if (!id || !loanId) return;
+            const m = aliasMap(); m[id] = loanId;
+            try { localStorage.setItem('vfc_bank_alias', JSON.stringify(m)); } catch (e) {}
+        }
         function toggleIgnore(k) { const s = ignoredSet(); s.has(k) ? s.delete(k) : s.add(k); saveIgnored(s); render(); }
 
         async function readRows(file) {
@@ -293,10 +301,28 @@ function bcConfidence(s) { return s >= 6 ? 'High' : (s >= 4 ? 'Medium' : 'Low');
                 const same = BORS.filter(b => String(b.full_name || '').trim().toLowerCase() === String(loan.borrower_name || '').trim().toLowerCase());
                 return same.flatMap(b => [b.phone_number, b.whatsapp_number]);
             };
-            const cands = active.map(loan => ({ loan, ...bcScore(t, loan, phonesOf(loan)) })).filter(x => x.score >= 3).sort((a, b) => b.score - a.score).slice(0, 3);
+            const alias = aliasMap()[String(t.payerId || '').toLowerCase().trim()];
+            const cands = active.map(loan => {
+                const r = bcScore(t, loan, phonesOf(loan));
+                if (alias && alias === loan.loan_id) { r.score += 5; r.why.unshift('you linked this payer to this loan before'); }
+                return { loan, ...r };
+            }).filter(x => x.score >= 3).sort((a, b) => b.score - a.score).slice(0, 3);
             // the same amount on the same day already in Live_Payments for a candidate loan (entered by hand, no UTR)?
             const maybe = cands.find(c => PAYS.some(p => p.loan_id === c.loan.loan_id && !p.utr && bcNum(p.amount_paid) === t.credit && String(p.payment_date || '').slice(0, 10) === t.date));
             return { state: maybe ? 'maybe' : 'todo', cands, maybe };
+        }
+
+        /* the customer paid from another account: find the loan yourself, then record with the same prefilled UTR */
+        function manualSearch(inp) {
+            const k = inp.dataset.k, q = inp.value.toLowerCase().trim();
+            const box = inp.parentElement.querySelector('.mres');
+            const t = TX.find(x => keyOf(x) === k);
+            if (!t || q.length < 2) { box.innerHTML = ''; return; }
+            const hits = LOANS.filter(l => l.status === 'ACTIVE' && ((l.borrower_name || '').toLowerCase().includes(q) || (l.phone_number || '').includes(q) || (l.loan_id || '').toLowerCase().includes(q))).slice(0, 5);
+            box.innerHTML = hits.length ? hits.map(l => {
+                const url = 'payments.html?loan=' + encodeURIComponent(l.loan_id) + '&name=' + encodeURIComponent(l.borrower_name || '') + '&amount=' + t.credit + '&date=' + t.date + '&utr=' + encodeURIComponent(t.utr);
+                return '<div class="cand"><b>' + esc(l.borrower_name) + '</b> <span class="muted">' + esc(l.loan_id) + ' &middot; EMI ' + inr(bcNum(l.installment_amount)) + '</span><br><a class="btn-rec" href="' + url + '" target="_blank" onclick="rememberPayer(\'' + esc(t.payerId).replace(/'/g, '') + '\', \'' + esc(l.loan_id).replace(/'/g, '') + '\')">Record payment &rarr;</a></div>';
+            }).join('') : '<span class="muted">No active loan found.</span>';
         }
 
         function setTab(t) { TAB = t; ['todo','done','other','ign'].forEach(x => document.getElementById('tab' + {todo:'Todo',done:'Done',other:'Other',ign:'Ign'}[x]).classList.toggle('on', x === t)); render(); }
@@ -331,8 +357,9 @@ function bcConfidence(s) { return s >= 6 ? 'High' : (s >= 4 ? 'Medium' : 'Low');
                     mid += r.a.cands.length ? r.a.cands.map(c => {
                         const q = 'payments.html?loan=' + encodeURIComponent(c.loan.loan_id) + '&name=' + encodeURIComponent(c.loan.borrower_name || '') + '&amount=' + t.credit + '&date=' + t.date + '&utr=' + encodeURIComponent(t.utr);
                         const cls = c.score >= 6 ? 'hi' : (c.score >= 4 ? 'md' : 'lo');
-                        return '<div class="cand"><b>' + esc(c.loan.borrower_name) + '</b> <span class="muted">' + esc(c.loan.loan_id) + '</span> <span class="pill ' + cls + '">' + bcConfidence(c.score) + '</span><small>' + esc(c.why.join(', ')) + '</small><a class="btn-rec" href="' + q + '" target="_blank">Record payment &rarr;</a></div>';
-                    }).join('') : '<span class="muted">No loan matches automatically. Open Payment Collection and choose the loan yourself.</span>';
+                        return '<div class="cand"><b>' + esc(c.loan.borrower_name) + '</b> <span class="muted">' + esc(c.loan.loan_id) + '</span> <span class="pill ' + cls + '">' + bcConfidence(c.score) + '</span><small>' + esc(c.why.join(', ')) + '</small><a class="btn-rec" href="' + q + '" target="_blank" onclick="rememberPayer(\'' + esc(t.payerId).replace(/'/g, '') + '\', \'' + esc(c.loan.loan_id).replace(/'/g, '') + '\')">Record payment &rarr;</a></div>';
+                    }).join('') : '<span class="muted">No loan matches automatically (for example the customer paid from someone else\'s account).</span>';
+                    mid += '<div style="margin-top:6px;"><input type="text" class="msearch" data-k="' + esc(k) + '" placeholder="Search loan: name / phone / loan ID..." oninput="manualSearch(this)" style="font-size:12px;padding:6px 8px;max-width:260px;"><div class="mres"></div></div>';
                 }
                 const act = (TAB === 'done') ? '' : '<button class="btn-small" onclick="toggleIgnore(\'' + esc(k).replace(/'/g, '') + '\')">' + (ign.has(k) ? 'Un-ignore' : 'Ignore') + '</button>';
                 return '<tr class="' + (TAB === 'done' ? 'done' : '') + '"><td>' + esc(t.date.split('-').reverse().join('-')) + '</td><td><b>' + inr(t.credit) + '</b></td><td>' + who + '</td><td style="font-family:monospace;font-size:12px;">' + esc(t.utr || t.key || '') + '</td><td>' + mid + '</td><td>' + act + '</td></tr>';
