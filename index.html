@@ -64,7 +64,7 @@
         .lc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
         .lc-top h3 { font-size: 20px; }
         .lc-top span { color: var(--muted); font-size: 13px; }
-        .lc-tag { background: #E7F5EE; color: var(--green); font-weight: 800; font-size: 12px; padding: 5px 11px; border-radius: 99px; white-space: nowrap; }
+        .lc-tag { background: #E6EFFA; color: #2B6CB0; font-weight: 800; font-size: 12px; padding: 5px 11px; border-radius: 99px; white-space: nowrap; }
         .bars { display: flex; align-items: flex-end; gap: 5px; height: 96px; margin: 26px 0 10px; }
         .bars i { flex: 1; border-radius: 3px 3px 0 0; background: #E2E8F0; height: var(--h); }
         .bars i.on { background: linear-gradient(180deg, #D8B66F, var(--gold)); transform-origin: bottom; animation: rise .7s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--i) * 55ms + 250ms); }
@@ -74,7 +74,7 @@
         .lc-stats b { display: block; font-family: 'Fraunces', serif; font-size: 22px; color: var(--navy); font-weight: 600; }
         .lc-stats span { font-size: 12px; color: var(--muted); }
         .lc-foot { margin-top: 16px; background: var(--mist); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--navy-2); display: flex; align-items: center; gap: 10px; font-weight: 600; }
-        .lc-foot i { color: #25D366; font-size: 18px; }
+        .lc-foot i { color: var(--navy-2); font-size: 18px; }
         .lc-note { text-align: center; color: #94A3B8; font-size: 12px; margin-top: 12px; }
 
         /* ---------- Trust strip ---------- */
@@ -235,18 +235,17 @@
                     <div class="lc-top">
                         <div>
                             <h3>Smartphone loan</h3>
-                            <span>Weekly EMI of ₹1,000</span>
+                            <span>Started on 04/09/2026 &nbsp;|&nbsp; Weekly | 20 installments</span>
                         </div>
-                        <div class="lc-tag">On track</div>
                     </div>
                     <div class="bars" aria-hidden="true" id="bars"></div>
-                    <div class="lc-weeks"><span>Week 1</span><span>12 of 20 weeks paid</span><span>Week 20</span></div>
+                    <div class="lc-weeks"><span>Installments paid: 12 / 20</span><span>60%</span></div>
                     <div class="lc-stats">
-                        <div><b>₹12,000</b><span>Paid so far</span></div>
+                        <div><b>₹1,000</b><span>EMI</span></div>
+                        <div><b>₹12,000</b><span>Paid So Far</span></div>
                         <div><b>₹8,000</b><span>Balance</span></div>
-                        <div><b>8</b><span>EMIs left</span></div>
                     </div>
-                    <div class="lc-foot"><i class="fab fa-whatsapp"></i> Receipt sent to your WhatsApp</div>
+                    <div class="lc-foot"><i class="fas fa-shield-halved"></i> Next EMI: Installment 13 of 20, with the due date and a UPI QR to pay</div>
                 </div>
                 <div class="lc-note">Sample view. Your own portal shows your real loan.</div>
             </div>

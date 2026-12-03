@@ -8,7 +8,7 @@
     <meta http-equiv="Expires" content="0">
     <title>Vel Fin Corp - Borrower Portal</title>
     <link rel="icon" type="image/jpeg" href="velfincorp-logo.jpeg">
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/appwrite@14.0.1"></script>
     <script src="db.js"></script>
@@ -25,19 +25,25 @@
         .welcome { margin-bottom: 20px; }
         .welcome .name { font-size: 20px; font-weight: 800; color: var(--navy); }
         .welcome .sub { font-size: 13px; color: #64748b; margin-top: 3px; }
-        .loan-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 20px; margin-bottom: 25px; background: #fff; }
+        .loan-card { border-radius: 16px; padding: 24px 24px 20px; margin-bottom: 26px; background: #fff; border: 1px solid #E2E8F0; border-top: 6px solid var(--gold); box-shadow: 0 14px 34px rgba(15, 29, 54, 0.10); }
         .loan-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
-        .loan-title .id { font-family: 'Cinzel', serif; font-size: 17px; font-weight: 700; color: var(--navy); }
+        .loan-title .id { font-family: 'Fraunces', Georgia, serif; font-size: 21px; font-weight: 600; color: var(--navy); }
         .loan-title .prod { font-size: 13px; color: #64748b; margin-top: 3px; }
         .badge { display: inline-block; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 800; color: #fff; }
-        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 15px; }
-        .summary-card { background: #f1f5f9; padding: 14px; border-radius: 6px; border-left: 4px solid var(--gold); text-align: center; }
-        .summary-card h4 { margin: 0 0 6px 0; font-size: 11px; color: #64748b; text-transform: uppercase; }
-        .summary-card .value { font-size: 17px; font-weight: 800; color: var(--navy); }
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 15px; }
+        .summary-card { background: #F4F7FB; padding: 14px 12px; border-radius: 10px; text-align: left; }
+        .summary-card h4 { margin: 0 0 4px 0; font-size: 12px; color: #64748b; font-weight: 600; }
+        .summary-card .value { font-family: 'Fraunces', Georgia, serif; font-size: 20px; font-weight: 600; color: var(--navy); }
+        .bars { display: flex; align-items: flex-end; gap: 4px; height: 92px; margin: 6px 0 8px; }
+        .bars.dense { gap: 1px; }
+        .bars i { flex: 1; min-width: 0; border-radius: 3px 3px 0 0; background: #E2E8F0; height: var(--h); }
+        .bars i.on { background: linear-gradient(180deg, #D8B66F, var(--gold)); transform-origin: bottom; animation: rise .7s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--d) * 1ms + 200ms); }
+        @keyframes rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+        @media (prefers-reduced-motion: reduce) { .bars i.on { animation: none; } }
         .progress-wrap { margin: 5px 0 18px 0; }
         .progress-label { font-size: 12px; font-weight: 700; color: var(--navy); margin-bottom: 5px; display: flex; justify-content: space-between; }
-        .progress-bar { background: #e2e8f0; height: 10px; border-radius: 6px; overflow: hidden; }
-        .progress-fill { background: var(--success); height: 100%; }
+        .progress-bar { display: none; }
+        .progress-fill { background: var(--gold); height: 100%; }
         .payment-box { background: #fffbeb; border: 1px solid #f59e0b; padding: 18px; border-radius: 8px; margin-bottom: 18px; text-align: center; }
         .payment-box.late { background: #fef2f2; border-color: #fca5a5; }
         .payment-box h4 { margin: 0 0 6px 0; color: var(--navy); font-family: 'Cinzel', serif; }
@@ -61,14 +67,18 @@
         .qr-box { display: inline-block; padding: 8px; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; margin: 4px 0; }
         .upi-text { font-size: 12.5px; color: #475569; line-height: 1.8; }
         .copy-btn { background: var(--navy); color: #fff; border: none; padding: 3px 10px; border-radius: 4px; font-size: 11px; font-weight: 700; cursor: pointer; }
-        @media print { .btn-logout, .action-actions, .btn-pay, .upi-alt { display: none !important; } body { padding: 0; } .container { box-shadow: none; } }
+        @media (max-width: 560px) { body { padding: 10px; } .container { padding: 16px; } .loan-card { padding: 16px 14px; } .summary-card .value { font-size: 17px; } .header h2 { font-size: 16px; } }
+        @media print { .bars i, .bars i.on { animation: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .btn-logout, .action-actions, .btn-pay, .upi-alt { display: none !important; } body { padding: 0; } .container { box-shadow: none; } }
     </style>
 </head>
 <body>
 
     <div class="container" id="printableArea">
         <div class="header">
-            <h2>VEL FIN CORP - Secure Borrower Portal</h2>
+            <div style="display:flex; align-items:center; gap:12px;">
+                <img src="velfincorp-logo.jpeg" alt="Vel Fin Corp" style="height:44px; width:44px; border-radius:50%; border:2px solid var(--gold); object-fit:cover; background:#fff; padding:2px;">
+                <h2>VEL FIN CORP - Secure Borrower Portal</h2>
+            </div>
             <button onclick="handleLogout()" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Logout</button>
         </div>
 
@@ -181,6 +191,18 @@
             return { emi, tenure, total, paid, remaining, paidInst, state, label, color, dueDate, delayDays, payNow, missed, shortfall, penalty, lateFeePaid, lateDue };
         }
 
+        // One bar per installment: paid ones are gold (same idea as the Vel Fin Corp logo)
+        function barsHtml(paidInst, tenure) {
+            const n = Math.max(1, Math.min(tenure, 120));
+            let h = '';
+            for (let i = 0; i < n; i++) {
+                const ht = n > 1 ? Math.round(34 + (i / (n - 1)) * 58) : 92;
+                const on = i < Math.round(paidInst * n / Math.max(1, tenure));
+                h += `<i class="${on ? 'on' : ''}" style="--h:${ht}px; --d:${Math.min(i * 40, 1200)};"></i>`;
+            }
+            return `<div class="bars${n > 40 ? ' dense' : ''}" aria-hidden="true">${h}</div>`;
+        }
+
         function renderLoanCard(loan, loanPayments, multiNames) {
             const s = summarizeLoan(loan, loanPayments);
             const sorted = loanPayments.slice().sort((a, b) => parseFlexibleDate(a.payment_date || a.$createdAt) - parseFlexibleDate(b.payment_date || b.$createdAt));
@@ -200,7 +222,7 @@
                 const late = s.delayDays > 0;
                 payBox = `
                     <div class="payment-box ${late ? 'late' : ''}">
-                        <h4><i class="fas fa-shield-alt"></i> ${late ? 'Overdue EMI' : 'Next EMI'}</h4>
+                        <h4><i class="fas fa-shield-alt"></i> Next EMI</h4>
                         <p>Installment ${s.paidInst + 1} of ${s.tenure} &nbsp;|&nbsp; Due date: <strong>${formatIndianDate(s.dueDate)}</strong>
                            ${late ? `<br><span style="color:#C53030; font-weight:800;">${s.delayDays} day${s.delayDays === 1 ? '' : 's'} overdue</span>` : ''}
                            ${late && s.missed > 0 ? `<br>Missed installments: <strong>${s.missed}</strong> &nbsp;|&nbsp; Overdue amount: <strong>${rupees(s.shortfall)}</strong> &nbsp;|&nbsp; Late fee: <strong style="color:#C53030;">${rupees(s.lateDue)}</strong>
@@ -270,7 +292,6 @@
                             <div class="prod">${esc(product || 'Loan')} &nbsp;|&nbsp; ${esc(typeText)}${multiNames ? ' &nbsp;|&nbsp; ' + esc(loan.borrower_name) : ''}</div>
                             <div class="prod">Started on ${formatIndianDate(loan.loan_date || loan.$createdAt)}</div>
                         </div>
-                        <span class="badge" style="background:${s.color};">${s.label}</span>
                     </div>
                     <div class="summary-grid">
                         <div class="summary-card"><h4>Total Payable</h4><div class="value">${rupees(s.total)}</div></div>
@@ -280,8 +301,8 @@
                         ${s.lateFeePaid > 0 ? `<div class="summary-card"><h4>Late Fee Paid</h4><div class="value" style="color:#DD6B20;">${rupees(s.lateFeePaid)}</div></div>` : ''}
                     </div>
                     <div class="progress-wrap">
+                        ${barsHtml(s.paidInst, s.tenure)}
                         <div class="progress-label"><span>Installments paid: ${s.paidInst} / ${s.tenure}</span><span>${percent}%</span></div>
-                        <div class="progress-bar"><div class="progress-fill" style="width:${percent}%;"></div></div>
                     </div>
                     ${payBox}
                     ${lateNotice}
