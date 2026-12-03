@@ -24,6 +24,9 @@
             --text: #2D3748;
             --muted: #5B6779;
             --white: #FFFFFF;
+            /* Fibonacci scale: 8, 13, 21, 34, 55, 89 (spacing) and 13, 21, 34, 55 (type). Columns use the golden ratio 1.618 : 1 */
+            --f1: 8px; --f2: 13px; --f3: 21px; --f4: 34px; --f5: 55px; --f6: 89px;
+            --phi: 1.618fr;
         }
         * { box-sizing: border-box; }
         html { scroll-behavior: smooth; }
@@ -46,17 +49,17 @@
         .main-nav a.nav-login:hover { background: #fff; color: var(--navy); }
 
         /* ---------- Hero ---------- */
-        .hero { background: radial-gradient(900px 480px at 85% 10%, rgba(197,160,89,.16), transparent 60%), linear-gradient(180deg, var(--navy) 0%, #12264A 100%); color: #fff; padding: 72px 0 84px; }
-        .hero .wrap { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; }
-        .hero h1 { color: #fff; font-size: clamp(34px, 4.6vw, 54px); letter-spacing: -.5px; max-width: 14em; }
-        .hero p.lead { color: #CBD5E1; font-size: 18px; max-width: 34em; margin: 22px 0 32px; }
+        .hero { background: radial-gradient(900px 480px at 85% 10%, rgba(197,160,89,.16), transparent 60%), linear-gradient(180deg, var(--navy) 0%, #12264A 100%); color: #fff; padding: var(--f5) 0 var(--f6); }
+        .hero .wrap { display: grid; grid-template-columns: var(--phi) 1fr; gap: var(--f5); align-items: center; }
+        .hero h1 { color: #fff; font-size: clamp(34px, 4.3vw, 55px); letter-spacing: -.5px; max-width: 13em; }
+        .hero p.lead { color: #CBD5E1; font-size: clamp(17px, 1.6vw, 21px); max-width: 30em; margin: var(--f3) 0 var(--f4); }
         .btn-row { display: flex; gap: 14px; flex-wrap: wrap; }
         .btn { display: inline-flex; align-items: center; gap: 9px; padding: 14px 26px; border-radius: 8px; font-weight: 800; font-size: 15px; text-decoration: none; border: 2px solid transparent; transition: background .2s, color .2s, border-color .2s; }
         .btn-gold { background: var(--gold); color: var(--navy); }
         .btn-gold:hover { background: #fff; }
         .btn-line { border-color: rgba(255,255,255,.45); color: #fff; }
         .btn-line:hover { border-color: var(--gold); color: var(--gold); }
-        .hero-ticks { list-style: none; margin: 34px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 26px; color: #E2E8F0; font-size: 14px; font-weight: 600; }
+        .hero-ticks { list-style: none; margin: var(--f4) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 26px; color: #E2E8F0; font-size: 14px; font-weight: 600; }
         .hero-ticks i { color: var(--gold); margin-right: 8px; }
 
         /* Loan card (the memorable element) */
@@ -76,6 +79,12 @@
         .lc-foot { margin-top: 16px; background: var(--mist); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--navy-2); display: flex; align-items: center; gap: 10px; font-weight: 600; }
         .lc-foot i { color: var(--navy-2); font-size: 18px; }
         .lc-note { text-align: center; color: #94A3B8; font-size: 12px; margin-top: 12px; }
+        .lc-head { display: flex; align-items: center; gap: 16px; }
+        .lc-pic { width: 72px; height: 72px; border-radius: 16px; background: #F4F7FB; display: grid; place-items: center; flex-shrink: 0; }
+        .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+        .chip { font-family: inherit; font-size: 13px; font-weight: 700; color: #E2E8F0; background: transparent; border: 1.5px solid rgba(255,255,255,.35); border-radius: 99px; padding: 8px 14px; cursor: pointer; text-align: center; }
+        .chip:hover { border-color: var(--gold); color: var(--gold); }
+        .chip[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--navy); }
 
         /* ---------- Trust strip ---------- */
         .trust { background: var(--white); border-bottom: 1px solid #E5E9F0; }
@@ -87,14 +96,21 @@
         .trust-item span { font-size: 13px; color: var(--muted); line-height: 1.5; display: block; margin-top: 3px; }
 
         /* ---------- Generic section ---------- */
-        .sec { padding: 84px 0; }
-        .sec-head { max-width: 640px; margin-bottom: 44px; }
-        .sec-head h2 { font-size: clamp(28px, 3.2vw, 38px); }
-        .sec-head p { color: var(--muted); font-size: 17px; margin: 14px 0 0; }
+        .sec { padding: var(--f6) 0; }
+        .sec-head { max-width: 640px; margin-bottom: var(--f5); }
+        .sec-head h2 { font-size: clamp(26px, 2.8vw, 34px); }
+        .sec-head p { color: var(--muted); font-size: 17px; margin: var(--f2) 0 0; }
+
+        /* ---------- Take home tiles ---------- */
+        .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--f3); }
+        .tile { text-align: center; }
+        .tile-pic { aspect-ratio: 1 / 1; border-radius: 21px; background: var(--mist); display: grid; place-items: center; margin-bottom: var(--f2); border: 1px solid #E2E8F0; }
+        .tile-pic svg { width: 62%; height: 62%; }
+        .tile b { color: var(--navy); font-size: 15px; }
 
         /* ---------- Offer ---------- */
-        .offer-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 22px; align-items: stretch; }
-        .offer { background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; padding: 32px 28px; display: flex; flex-direction: column; }
+        .offer-grid { display: grid; grid-template-columns: var(--phi) 1fr 1fr; gap: var(--f3); align-items: stretch; }
+        .offer { background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; padding: var(--f4) var(--f3) var(--f3); display: flex; flex-direction: column; }
         .offer .ic { width: 52px; height: 52px; border-radius: 12px; background: var(--gold-soft); color: #8A6A1F; display: grid; place-items: center; font-size: 22px; margin-bottom: 20px; }
         .offer h3 { font-size: 22px; margin-bottom: 10px; }
         .offer p { color: var(--muted); font-size: 15px; margin: 0 0 18px; }
@@ -110,7 +126,7 @@
 
         /* ---------- Steps ---------- */
         .how { background: var(--mist); }
-        .how-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; position: relative; counter-reset: s; }
+        .how-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--f4); position: relative; counter-reset: s; }
         .how-grid::before { content: ""; position: absolute; left: 22px; right: 22px; top: 22px; height: 2px; background: repeating-linear-gradient(90deg, var(--gold) 0 8px, transparent 8px 16px); }
         .how-step { position: relative; }
         .how-step .n { position: relative; width: 44px; height: 44px; border-radius: 50%; background: var(--navy); color: var(--gold); font-family: 'Fraunces', serif; font-weight: 700; font-size: 19px; display: grid; place-items: center; border: 3px solid var(--mist); box-shadow: 0 0 0 2px var(--gold); }
@@ -119,7 +135,7 @@
 
         /* ---------- Customer band ---------- */
         .customer { background: var(--gold-soft); }
-        .customer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 28px; flex-wrap: wrap; padding-top: 44px; padding-bottom: 44px; }
+        .customer .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--f4); flex-wrap: wrap; padding-top: var(--f5); padding-bottom: var(--f5); }
         .customer h2 { font-size: clamp(24px, 2.6vw, 30px); }
         .customer p { margin: 8px 0 0; color: #5A4A22; font-size: 16px; max-width: 36em; }
         .btn-navy { background: var(--navy); color: #fff; }
@@ -127,8 +143,8 @@
 
         /* ---------- Partner ---------- */
         .partner { background: #fff; }
-        .partner-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
-        .partner h2 { font-size: clamp(28px, 3.2vw, 38px); }
+        .partner-inner { display: grid; grid-template-columns: var(--phi) 1fr; gap: var(--f5); align-items: start; }
+        .partner h2 { font-size: clamp(26px, 2.8vw, 34px); }
         .partner .lead { color: var(--muted); font-size: 17px; margin: 16px 0 24px; max-width: 34em; }
         .steps { list-style: none; padding: 0; margin: 0 0 26px; }
         .steps li { color: var(--text); font-size: 15px; margin-bottom: 14px; display: flex; gap: 14px; align-items: flex-start; }
@@ -137,7 +153,7 @@
         .direct-contact i { color: var(--gold); width: 22px; }
         .direct-contact a { color: var(--navy); text-decoration: none; font-weight: 700; }
         .direct-contact a:hover { text-decoration: underline; }
-        .partner-form { background: var(--navy); padding: 34px; border-radius: 16px; box-shadow: 0 24px 50px rgba(15,29,54,.22); }
+        .partner-form { background: var(--navy); padding: var(--f4); border-radius: 16px; box-shadow: 0 24px 50px rgba(15,29,54,.22); }
         .partner-form h3 { color: var(--gold); margin: 0 0 22px; font-size: 22px; }
         .pf-group { margin-bottom: 14px; }
         .pf-group label { display: block; font-weight: 600; color: #E2E8F0; font-size: 13px; margin-bottom: 6px; }
@@ -149,8 +165,8 @@
 
         /* ---------- Footer ---------- */
         .site-footer { background: var(--navy); color: #CBD5E1; border-top: 3px solid var(--gold); font-size: 14px; line-height: 1.8; }
-        .site-footer .wrap { padding-top: 56px; padding-bottom: 28px; }
-        .foot-grid { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.3fr; gap: 40px; }
+        .site-footer .wrap { padding-top: var(--f5); padding-bottom: var(--f3); }
+        .foot-grid { display: grid; grid-template-columns: var(--phi) 1fr 1fr 1fr; gap: var(--f4); }
         .site-footer h4 { color: #fff; font-family: 'Manrope', sans-serif; font-size: 15px; margin: 0 0 14px; font-weight: 800; }
         .foot-brand b { font-family: 'Cinzel', serif; color: var(--gold); font-size: 22px; letter-spacing: 1.5px; display: block; }
         .foot-brand small { display: block; letter-spacing: 2px; font-size: 10px; text-transform: uppercase; color: #94A3B8; margin: 2px 0 14px; }
@@ -164,11 +180,12 @@
         /* ---------- Responsive ---------- */
         @media (max-width: 960px) {
             .hero .wrap, .partner-inner { grid-template-columns: 1fr; gap: 40px; }
-            .hero { padding: 48px 0 56px; }
+            .hero { padding: var(--f4) 0 var(--f5); }
             .offer-grid { grid-template-columns: 1fr; }
             .trust .wrap { grid-template-columns: 1fr 1fr; }
             .trust-item:nth-child(3) { border-left: 0; padding-left: 0; }
             .how-grid { grid-template-columns: 1fr 1fr; row-gap: 36px; }
+            .tiles { grid-template-columns: repeat(3, 1fr); }
             .how-grid::before { display: none; }
             .foot-grid { grid-template-columns: 1fr 1fr; }
         }
@@ -178,11 +195,12 @@
             .main-nav a { font-size: 13px; }
             .main-nav a.nav-login { padding: 8px 14px; }
             .brand small { display: none; }
-            .sec { padding: 56px 0; }
+            .sec { padding: var(--f5) 0; }
             .trust .wrap { grid-template-columns: 1fr; }
             .trust-item { border-left: 0; padding: 16px 0; border-top: 1px solid #E5E9F0; }
             .trust-item:first-child { border-top: 0; }
             .how-grid { grid-template-columns: 1fr; }
+            .tiles { grid-template-columns: repeat(2, 1fr); gap: var(--f2); }
             .foot-grid { grid-template-columns: 1fr; }
             .partner-form { padding: 24px 20px; }
             .btn { width: 100%; justify-content: center; }
@@ -233,9 +251,12 @@
             <div>
                 <div class="loan-card" aria-label="Sample view of the borrower portal">
                     <div class="lc-top">
-                        <div>
-                            <h3>Smartphone loan</h3>
-                            <span>Started on 04/09/2026 &nbsp;|&nbsp; Weekly | 20 installments</span>
+                        <div class="lc-head">
+                            <div class="lc-pic" id="lcPic"></div>
+                            <div>
+                                <h3 id="lcTitle">Smartphone loan</h3>
+                                <span>Weekly | 20 installments</span>
+                            </div>
                         </div>
                     </div>
                     <div class="bars" aria-hidden="true" id="bars"></div>
@@ -247,7 +268,13 @@
                     </div>
                     <div class="lc-foot"><i class="fas fa-shield-halved"></i> Next EMI: Installment 13 of 20, with the due date and a UPI QR to pay</div>
                 </div>
-                <div class="lc-note">Sample view. Your own portal shows your real loan.</div>
+                <div class="chips" role="group" aria-label="Try a sample product">
+                    <button type="button" class="chip" data-kind="phone" data-name="Smartphone loan" aria-pressed="true">Mobile phone</button>
+                    <button type="button" class="chip" data-kind="washing" data-name="Washing machine loan" aria-pressed="false">Washing machine</button>
+                    <button type="button" class="chip" data-kind="jewel" data-name="Jewellery loan" aria-pressed="false">Jewellery</button>
+                    <button type="button" class="chip" data-kind="furniture" data-name="Furniture loan" aria-pressed="false">Furniture</button>
+                </div>
+                <div class="lc-note">Sample view. Your own portal shows your real loan and your product.</div>
             </div>
         </div>
     </section>
@@ -262,8 +289,26 @@
         </div>
     </section>
 
+    <!-- What you can take home -->
+    <section class="sec takehome" id="products">
+        <div class="wrap">
+            <div class="sec-head">
+                <h2>What you can take home</h2>
+                <p>Choose from our partner showrooms and pay in small weekly instalments.</p>
+            </div>
+            <div class="tiles" id="tiles">
+                <div class="tile" data-kind="phone"><div class="tile-pic"></div><b>Mobile phones</b></div>
+                <div class="tile" data-kind="tv"><div class="tile-pic"></div><b>TVs</b></div>
+                <div class="tile" data-kind="washing"><div class="tile-pic"></div><b>Washing machines</b></div>
+                <div class="tile" data-kind="fridge"><div class="tile-pic"></div><b>Fridges</b></div>
+                <div class="tile" data-kind="jewel"><div class="tile-pic"></div><b>Jewellery</b></div>
+                <div class="tile" data-kind="furniture"><div class="tile-pic"></div><b>Furniture</b></div>
+            </div>
+        </div>
+    </section>
+
     <!-- What we offer -->
-    <section class="sec" id="services">
+    <section class="sec how" id="services">
         <div class="wrap">
             <div class="sec-head">
                 <h2>Loans built around small, regular payments</h2>
@@ -305,7 +350,7 @@
     </section>
 
     <!-- How it works (a real sequence) -->
-    <section class="sec how" id="how">
+    <section class="sec" id="how">
         <div class="wrap">
             <div class="sec-head">
                 <h2>How a Credit Vault loan works</h2>
@@ -429,7 +474,23 @@
         </div>
     </footer>
 
+    <script src="product-icons.js"></script>
     <script>
+        // Product pictures: tiles and the sample card
+        (function () {
+            document.querySelectorAll('.tile').forEach(function (t) {
+                t.querySelector('.tile-pic').innerHTML = window.vfcIconByKind(t.dataset.kind, 64);
+            });
+            var pic = document.getElementById('lcPic'), title = document.getElementById('lcTitle');
+            function show(btn) {
+                pic.innerHTML = window.vfcIconByKind(btn.dataset.kind, 52);
+                title.textContent = btn.dataset.name;
+                document.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', c === btn ? 'true' : 'false'); });
+            }
+            document.querySelectorAll('.chip').forEach(function (c) { c.addEventListener('click', function () { show(c); }); });
+            show(document.querySelector('.chip'));
+        })();
+
         // Weekly instalment bars (12 of 20 paid) - same rising-bar idea as the Vel Fin Corp logo
         (function () {
             var box = document.getElementById('bars');

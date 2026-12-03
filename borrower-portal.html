@@ -13,6 +13,7 @@
     <script src="https://cdn.jsdelivr.net/npm/appwrite@14.0.1"></script>
     <script src="db.js"></script>
     <script src="collection-core.js"></script>
+    <script src="product-icons.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
@@ -28,6 +29,7 @@
         .loan-card { border-radius: 16px; padding: 24px 24px 20px; margin-bottom: 26px; background: #fff; border: 1px solid #E2E8F0; border-top: 6px solid var(--gold); box-shadow: 0 14px 34px rgba(15, 29, 54, 0.10); }
         .loan-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
         .loan-title .id { font-family: 'Fraunces', Georgia, serif; font-size: 21px; font-weight: 600; color: var(--navy); }
+        .loan-title .pic { width: 72px; height: 72px; border-radius: 16px; background: #F4F7FB; display: grid; place-items: center; flex-shrink: 0; }
         .loan-title .prod { font-size: 13px; color: #64748b; margin-top: 3px; }
         .badge { display: inline-block; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 800; color: #fff; }
         .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 15px; }
@@ -287,10 +289,13 @@
             return `
                 <div class="loan-card">
                     <div class="loan-title">
+                        <div style="display:flex; align-items:center; gap:16px;">
+                        <div class="pic">${window.vfcProductIcon ? window.vfcProductIcon(loan.product_name, loan.loan_category, 52, isPersonalP) : ''}</div>
                         <div>
                             <div class="id">${esc(loan.loan_id || '-')}</div>
                             <div class="prod">${esc(product || 'Loan')} &nbsp;|&nbsp; ${esc(typeText)}${multiNames ? ' &nbsp;|&nbsp; ' + esc(loan.borrower_name) : ''}</div>
                             <div class="prod">Started on ${formatIndianDate(loan.loan_date || loan.$createdAt)}</div>
+                        </div>
                         </div>
                     </div>
                     <div class="summary-grid">
