@@ -79,6 +79,7 @@
             <li><a href="creditvault.html"><i class="fas fa-file-invoice-dollar"></i> Credit Vault Loan</a></li>
             <li><a href="personalloan.html"><i class="fas fa-hand-holding-usd"></i> Personal Loan</a></li>
             <li><a href="payments.html" class="active"><i class="fas fa-money-bill-wave"></i> Payment Collection</a></li>
+            <li id="bankMenuItem" style="display:none;"><a href="bank-credits.html"><i class="fas fa-university"></i> Bank Credits (UPI)</a></li>
             <li><a href="creditvault-report.html"><i class="fas fa-vault"></i> Credit Vault Report</a></li>
             <li><a href="personalloan-report.html"><i class="fas fa-chart-line"></i> Personal Loan Report</a></li>
             <li><a href="allpayments-report.html"><i class="fas fa-receipt"></i> All Payments Report</a></li>
@@ -148,6 +149,14 @@
                         <input type="text" id="Delayed_Details" value="On Time" style="font-weight: bold;">
                     </div>
                 </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>UPI Ref / UTR No. <small style="color:var(--gold);">(optional - for UPI / bank payments; stops the same payment being entered twice)</small></label>
+                        <input type="text" id="UTR_Ref" maxlength="40" placeholder="e.g. 761850677387" oninput="this.value = this.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase()">
+                    </div>
+                </div>
+                <div id="bankNote" style="display:none; background:#ecfdf5; border:1px solid #34d399; color:#065f46; padding:10px 14px; border-radius:6px; font-size:13px; margin-bottom:18px;"></div>
 
                 <div class="form-row">
                     <div class="form-group">
@@ -240,6 +249,7 @@
         const COLLECTOR_NAME = COLLECTOR_ROLE === 'admin' ? 'Admin' : (sessionStorage.getItem('velfincorp_user_name') || COLLECTOR_PHONE || 'Staff');
 
         window.addEventListener('DOMContentLoaded', async () => {
+            if (COLLECTOR_ROLE === 'admin') document.getElementById('bankMenuItem').style.display = '';
             document.getElementById('Date_field').value = todayLocalISO();
             document.getElementById('Collected_By').value = COLLECTOR_NAME + (COLLECTOR_PHONE ? ' (' + COLLECTOR_PHONE + ')' : '');
             await loadActiveLoansFromAppwrite();
@@ -252,6 +262,20 @@
                 const match = allActiveLoans.find(l => l.loan_id === wantedLoan && (!wantedName || String(l.borrower_name || '').trim().toLowerCase() === wantedName))
                            || allActiveLoans.find(l => l.loan_id === wantedLoan);
                 if (match) await selectBorrowerLoan(match);
+                // opened from "Bank Credits" with the amount / date / UTR of the bank credit
+                if (match && (params.get('amount') || params.get('utr'))) {
+                    const amt = parseFloat(params.get('amount'));
+                    if (amt > 0) document.getElementById('Paid_Amount').value = amt.toFixed(2);
+                    const dt = params.get('date');
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(dt || '')) document.getElementById('Date_field').value = dt;
+                    const u = (params.get('utr') || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+                    document.getElementById('UTR_Ref').value = u;
+                    document.getElementById('Payment_Mode').value = 'UPI';
+                    updateCalculations(); renderForeclosureBox(); showLateHint();
+                    const bn = document.getElementById('bankNote');
+                    bn.style.display = 'block';
+                    bn.innerHTML = '<i class="fas fa-university"></i> From the bank statement: <b>₹' + (amt || 0).toLocaleString('en-IN') + '</b> on <b>' + (dt || '') + '</b>, UTR <b>' + u + '</b>. Check the details and press Submit.';
+                }
             }
         });
 
@@ -580,6 +604,7 @@
         }
 
         function resetFormAfterSubmit() {
+            try { document.getElementById('UTR_Ref').value = ''; document.getElementById('bankNote').style.display = 'none'; history.replaceState(null, '', 'payments.html'); } catch (e) {}
             document.getElementById('paymentForm').reset();
             document.getElementById('borrowerSearchInput').value = '';
             document.getElementById('selectedLoanId').value = '';
@@ -655,6 +680,16 @@
                     return;
                 }
 
+                // The same bank UTR must never be recorded twice (for any loan)
+                const utrVal = String(document.getElementById('UTR_Ref').value || '').trim().toUpperCase();
+                if (utrVal) {
+                    const utrHit = allPaymentsFresh.find(p => String(p.utr || '').toUpperCase() === utrVal);
+                    if (utrHit) {
+                        alert("இந்த UTR (" + utrVal + ") ஏற்கனவே பதிவாகிவிட்டது!\n\nPayment ID: " + (utrHit.payment_id || '') + "\nLoan: " + (utrHit.loan_id || '') + "\nCustomer: " + (utrHit.borrower_name || ''));
+                        return;
+                    }
+                }
+
                 // Same loan + same date + same amount already recorded?
                 const sameAlready = loanPaymentsFresh.some(p =>
                     toISO(p.payment_date) === toISO(paymentDateRaw) &&
@@ -695,12 +730,16 @@
                             collected_by_phone: COLLECTOR_PHONE,
                             penalty_paid: penaltyPaid.toFixed(2)
                         };
+                        if (utrVal) extraPayload.utr = utrVal;
                         try {
                             await window.appwriteDatabases.createDocument(
                                 VFC_DB.DB_ID, VFC_DB.PAYMENTS_ID, window.AppwriteID.unique(),
                                 Object.assign({}, basePayload, extraPayload)
                             );
                         } catch (colErr) {
+                            if (utrVal && /utr/i.test(String(colErr.message || ''))) {
+                                throw new Error("Appwrite-ல Live_Payments collection-ல 'utr' column இல்லை. Attributes -> Create attribute -> String, key: utr, size 40 (not required) சேர்த்துவிட்டு மறுபடி Submit செய்யுங்கள். (Payment இன்னும் சேமிக்கப்படவில்லை)");
+                            }
                             // the three new columns are not in Live_Payments yet -> save without them
                             if (/unknown attribute|invalid document structure/i.test(String(colErr.message || ''))) {
                                 await window.appwriteDatabases.createDocument(

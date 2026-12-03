@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Vel Fin Corp - Bank Credits (UPI)</title>
+    <link rel="icon" type="image/jpeg" href="velfincorp-logo.jpeg">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/appwrite@14.0.1"></script>
+    <script src="db.js"></script>
+    <script src="collection-core.js"></script>
+    <script>
+        (function() {
+            const currentPage = window.location.pathname.split("/").pop() || "index.html";
+            const loggedUser = sessionStorage.getItem('velfincorp_logged_user');
+            const userRole = sessionStorage.getItem('velfincorp_role');
+            window.addEventListener('pageshow', function(event) {
+                if (!sessionStorage.getItem('velfincorp_logged_user')) {
+                    window.location.replace('login.html');          // really logged out
+                } else if (event.persisted) {
+                    window.location.reload();                       // came back with the Back button: just refresh, stay logged in
+                }
+            });
+            const publicPages = ['index.html', 'login.html', 'contact.html', ''];
+            if (publicPages.includes(currentPage)) return;
+            if (!loggedUser || !userRole) { window.location.replace('login.html'); return; }
+            if (userRole === 'borrower' && currentPage !== 'borrower-portal.html') {
+                window.location.replace('borrower-portal.html');
+            } else if (userRole !== 'borrower' && currentPage === 'borrower-portal.html') {
+                window.location.replace('dashboard.html');
+            }
+        })();
+    </script>
+    <style>
+        :root { --navy: #0F1D36; --gold: #C5A059; --bg-color: #F8F9FB; --text-main: #2D3748; --white: #FFFFFF; --danger: #C53030; }
+        body { font-family: 'Manrope', Arial, sans-serif; background-color: var(--bg-color); color: var(--text-main); margin: 0; display: flex; min-height: 100vh; }
+        .sidebar { width: 260px; background-color: var(--navy); color: var(--white); display: flex; flex-direction: column; border-right: 3px solid var(--gold); position: fixed; height: 100vh; box-shadow: 4px 0 15px rgba(15, 29, 54, 0.1); overflow-y: auto; }
+        .sidebar-brand { padding: 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0,0,0,0.1); }
+        .sidebar-logo { height: 40px; width: 40px; object-fit: cover; border-radius: 50%; border: 2px solid var(--gold); background: var(--white); padding: 2px; }
+        .sidebar-title { font-family: 'Cinzel', serif; font-size: 16px; font-weight: bold; color: var(--gold); letter-spacing: 1px; }
+        .sidebar-menu { list-style: none; padding: 15px 0; margin: 0; flex: 1; }
+        .sidebar-menu li a { display: flex; align-items: center; gap: 15px; padding: 12px 25px; color: #cbd5e1; text-decoration: none; font-size: 14px; font-weight: 500; transition: 0.3s; border-left: 4px solid transparent; }
+        .sidebar-menu li a:hover, .sidebar-menu li a.active { background-color: rgba(197, 160, 89, 0.15); color: var(--gold); border-left-color: var(--gold); }
+        .sidebar-menu li a i { width: 20px; text-align: center; color: var(--gold); }
+        .sidebar-footer { padding: 20px; border-top: 1px solid rgba(255, 255, 255, 0.1); text-align: center; }
+        .btn-logout { background-color: var(--danger); color: white; border: none; padding: 10px; width: 100%; border-radius: 6px; font-weight: bold; cursor: pointer; display: block; text-align: center; box-sizing: border-box; }
+        .main-content { margin-left: 260px; flex: 1; padding: 40px; box-sizing: border-box; }
+        .container { max-width: 900px; margin: 0 auto; background: var(--white); padding: 40px; border-radius: 8px; box-shadow: 0 4px 20px rgba(15, 29, 54, 0.05); border-top: 5px solid var(--navy); }
+        h2 { font-family: 'Cinzel', serif; text-align: center; color: var(--navy); margin-bottom: 5px; }
+        .subtitle { text-align: center; color: var(--gold); font-weight: 600; margin-bottom: 30px; font-size: 15px; }
+        .form-row { display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; }
+        .form-group { flex: 1; min-width: 250px; position: relative; }
+        label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--navy); font-size: 13px; }
+        input, select { width: 100%; padding: 11px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; box-sizing: border-box; }
+        input:focus, select:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 3px rgba(197, 160, 89, 0.15); }
+        .btn-submit { background-color: var(--navy); color: white; padding: 14px 20px; border: none; border-radius: 6px; cursor: pointer; width: 100%; font-size: 16px; font-weight: bold; margin-top: 30px; transition: 0.3s; }
+        .btn-submit:hover { background-color: var(--gold); color: var(--navy); }
+        .btn-submit:disabled { background-color: #94a3b8; cursor: not-allowed; }
+        .readonly-field { background-color: #f1f5f9; color: #475569; font-weight: bold; }
+        #borrowerSearchResults { position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid #cbd5e1; border-top: none; border-radius: 0 0 6px 6px; max-height: 200px; overflow-y: auto; z-index: 99; display: none; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .search-result-item { padding: 10px 12px; cursor: pointer; font-size: 13px; border-bottom: 1px solid #f1f5f9; }
+        .search-result-item:hover { background-color: rgba(197, 160, 89, 0.15); color: var(--navy); font-weight: bold; }
+    
+        .container { max-width: 1180px; }
+        .dropzone { border: 2px dashed #cbd5e1; border-radius: 10px; padding: 26px; text-align: center; background: #f8fafc; }
+        .dropzone b { color: var(--navy); }
+        .bc-sum { display: flex; gap: 12px; flex-wrap: wrap; margin: 18px 0; }
+        .bc-sum div { flex: 1; min-width: 150px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #64748b; }
+        .bc-sum b { display: block; font-size: 20px; color: var(--navy); }
+        table.bc { width: 100%; border-collapse: collapse; font-size: 13px; }
+        table.bc th { background: var(--navy); color: #fff; text-align: left; padding: 9px 10px; font-size: 12px; }
+        table.bc td { padding: 9px 10px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+        table.bc tr.done td { background: #f0fdf4; color: #64748b; }
+        .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+        .pill.hi { background: #dcfce7; color: #166534; } .pill.md { background: #fef9c3; color: #854d0e; } .pill.lo { background: #fee2e2; color: #991b1b; }
+        .pill.ok { background: #dcfce7; color: #166534; } .pill.maybe { background: #e0f2fe; color: #075985; }
+        .cand { margin-bottom: 8px; padding: 7px 9px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; }
+        .cand small { color: #64748b; display: block; }
+        .btn-rec { display: inline-block; background: var(--navy); color: #fff !important; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; text-decoration: none; margin-top: 4px; }
+        .btn-rec:hover { background: var(--gold); color: var(--navy) !important; }
+        .btn-small { background: #fff; border: 1px solid #94a3b8; color: #475569; padding: 4px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
+        .tabs button { background: #fff; border: 1px solid #cbd5e1; padding: 8px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; margin-right: 6px; color: var(--navy); }
+        .tabs button.on { background: var(--navy); color: #fff; }
+        .muted { color: #64748b; font-size: 12px; }
+
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <img src="velfincorp-logo.jpeg" alt="Logo" class="sidebar-logo">
+            <div class="sidebar-title">VEL FIN CORP</div>
+        </div>
+        <ul class="sidebar-menu">
+            <li><a href="dashboard.html"><i class="fas fa-home"></i> Main Dashboard</a></li>
+            <li><a href="borrowers-details.html"><i class="fas fa-users"></i> Borrower Details</a></li>
+            <li><a href="borrowers-report.html"><i class="fas fa-id-card"></i> Borrower Report</a></li>
+            <li><a href="creditvault.html"><i class="fas fa-file-invoice-dollar"></i> Credit Vault Loan</a></li>
+            <li><a href="personalloan.html"><i class="fas fa-hand-holding-usd"></i> Personal Loan</a></li>
+            <li><a href="payments.html"><i class="fas fa-money-bill-wave"></i> Payment Collection</a></li>
+            <li><a href="bank-credits.html" class="active"><i class="fas fa-university"></i> Bank Credits (UPI)</a></li>
+            <li><a href="creditvault-report.html"><i class="fas fa-vault"></i> Credit Vault Report</a></li>
+            <li><a href="personalloan-report.html"><i class="fas fa-chart-line"></i> Personal Loan Report</a></li>
+            <li><a href="allpayments-report.html"><i class="fas fa-receipt"></i> All Payments Report</a></li>
+            <li><a href="mail-inbox.html"><i class="fas fa-envelope"></i> Support Mail Inbox</a></li>
+            <li><a href="reminders.html"><i class="fas fa-bell"></i> WhatsApp Reminders</a></li>
+            <li><a href="retailers.html"><i class="fas fa-store"></i> Retailers & Staff</a></li>
+            <li><a href="login.html"><i class="fas fa-key"></i> Access & Password</a></li>
+        </ul>
+        <div class="sidebar-footer">
+            <button onclick="handleLogout()" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="container">
+            <h2>VEL FIN CORP</h2>
+            <div class="subtitle">Bank Credits (UPI) - match the SBI statement with the loans</div>
+
+            <div class="dropzone">
+                <div><b>SBI statement file</b> (Excel .xls / .xlsx / CSV) - net banking &rarr; Account Statement &rarr; choose dates &rarr; Excel</div>
+                <div style="margin:12px 0;"><input type="file" id="stmtFile" accept=".xls,.xlsx,.csv,.txt" style="max-width:420px;" onchange="loadStatement(this.files[0])"></div>
+                <div class="muted">The file is read only inside your browser. Nothing from the statement is uploaded or stored; only the "Ignore" ticks stay in this browser.</div>
+            </div>
+            <div id="msg" style="margin-top:14px;"></div>
+            <div id="result" style="display:none;">
+                <div class="bc-sum" id="sum"></div>
+                <div class="tabs" style="margin-bottom:12px;">
+                    <button id="tabTodo" class="on" onclick="setTab('todo')">To record</button>
+                    <button id="tabDone" onclick="setTab('done')">Already recorded</button>
+                    <button id="tabOther" onclick="setTab('other')">Other credits (NEFT / IMPS)</button>
+                    <button id="tabIgn" onclick="setTab('ign')">Ignored</button>
+                </div>
+                <div style="overflow-x:auto;"><table class="bc"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script>
+/* ---- pure functions (no page needed): read the SBI statement, match credits to loans ---- */
+function bcDigits(v) { return String(v || '').replace(/\D/g, ''); }
+function bcLast10(v) { return bcDigits(v).slice(-10); }
+function bcNum(v) { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '').trim()); return isNaN(n) ? 0 : n; }
+const BC_MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+function bcDateISO(v) {
+    const s = String(v || '').trim();
+    let m = s.match(/^(\d{1,2})[ \-\/]([A-Za-z]{3})[A-Za-z]*[ \-\/](\d{4})/);
+    if (m && BC_MONTHS[m[2].toLowerCase()]) return m[3] + '-' + String(BC_MONTHS[m[2].toLowerCase()]).padStart(2, '0') + '-' + m[1].padStart(2, '0');
+    m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? m[0] : '';
+}
+/* text (tab- or comma-separated) -> rows of cells */
+function bcTextToRows(text) {
+    const lines = String(text).replace(/\r/g, '').split('\n');
+    const tabbed = lines.some(l => /^\s*Txn Date\t/i.test(l));
+    return lines.map(l => {
+        if (tabbed) return l.split('\t');
+        const out = []; let cur = '', q = false;
+        for (let i = 0; i < l.length; i++) {
+            const ch = l[i];
+            if (ch === '"') { if (q && l[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+            else if (ch === ',' && !q) { out.push(cur); cur = ''; }
+            else cur += ch;
+        }
+        out.push(cur); return out;
+    });
+}
+/* rows -> credit transactions */
+function bcParseRows(rows) {
+    let h = -1;
+    for (let i = 0; i < rows.length; i++) {
+        const low = rows[i].map(c => String(c || '').trim().toLowerCase());
+        if (low.includes('description') && low.includes('credit')) { h = i; break; }
+    }
+    if (h < 0) throw new Error('Statement-ல "Txn Date / Description / Credit" தலைப்பு வரி கிடைக்கவில்லை. SBI-ல இருந்து Excel (XLS) அல்லது CSV-ஆ download செய்த file-ஐ கொடுங்கள்.');
+    const head = rows[h].map(c => String(c || '').trim().toLowerCase());
+    const ix = n => head.findIndex(c => c === n || c.startsWith(n));
+    const iDate = ix('txn date'), iDesc = ix('description'), iCr = ix('credit'), iDr = ix('debit');
+    const out = [];
+    for (let i = h + 1; i < rows.length; i++) {
+        const r = rows[i];
+        const credit = bcNum(r[iCr]);
+        const iso = bcDateISO(r[iDate]);
+        if (!iso) continue;
+        const desc = String(r[iDesc] || '').replace(/\s+/g, ' ').trim();
+        const t = { date: iso, desc, credit, debit: bcNum(r[iDr]), kind: 'other', utr: '', payerName: '', payerBank: '', payerId: '', remark: '' };
+        const m = desc.match(/UPI\/(CR|DR)\/(\d+)\/([^\/]*)\/([^\/]*)\/([^\/]*)\/([^\/]*?)(?:--|$)/i);
+        if (m) {
+            t.kind = m[1].toUpperCase() === 'CR' ? 'upi' : 'upi-debit';
+            t.utr = m[2]; t.payerName = m[3].trim(); t.payerBank = m[4].trim(); t.payerId = m[5].trim(); t.remark = m[6].trim();
+        } else {
+            const n = desc.match(/(?:NEFT|IMPS|RTGS)[^A-Za-z0-9]*([A-Za-z0-9\*]+)/i);
+            t.key = (n ? n[1] : desc).slice(0, 40);
+        }
+        if (t.credit > 0) out.push(t);
+    }
+    return out;
+}
+function bcCleanName(v) {
+    return String(v || '').toLowerCase().replace(/\b(mr|mrs|ms|miss|shri|smt|thiru|dr)\b\.?/g, ' ').replace(/[^a-z]/g, '');
+}
+/* how well does this loan fit this credit? */
+function bcScore(c, loan, extraPhones) {
+    let s = 0; const why = [];
+    const phones = new Set([bcLast10(loan.phone_number)].concat((extraPhones || []).map(bcLast10)).filter(x => x.length === 10));
+    const pid = bcDigits(c.payerId);
+    if (pid.length === 10 && phones.has(pid)) { s += 5; why.push('mobile number matches'); }
+    const bname = bcCleanName(loan.borrower_name), pname = bcCleanName(c.payerName), hid = bcCleanName(c.payerId);
+    if (pname.length >= 4 && bname && (bname.startsWith(pname) || bname.includes(pname))) { s += 3; why.push('name matches'); }
+    else if (hid.length >= 5 && bname && (bname.startsWith(hid) || hid.startsWith(bname.slice(0, Math.min(bname.length, 8))))) { s += 2; why.push('UPI id looks like the name'); }
+    const emi = bcNum(loan.installment_amount);
+    if (emi > 0 && Math.abs(c.credit - emi) < 0.5) { s += 2; why.push('equals the EMI'); }
+    else if (emi > 0 && c.credit > emi && Math.abs(c.credit / emi - Math.round(c.credit / emi)) < 0.001 && c.credit / emi <= 10) { s += 1; why.push('multiple of the EMI'); }
+    return { score: s, why };
+}
+function bcConfidence(s) { return s >= 6 ? 'High' : (s >= 4 ? 'Medium' : 'Low'); }
+
+        if (sessionStorage.getItem('velfincorp_role') !== 'admin') { window.location.replace('dashboard.html'); }
+        function handleLogout() { sessionStorage.clear(); localStorage.removeItem('velfincorp_logged_user'); window.location.replace('login.html'); }
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const inr = n => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+        let TX = [], LOANS = [], PAYS = [], BORS = [], TAB = 'todo';
+
+        async function fetchAllDocs(dbId, collectionId) {
+            // FAST: first page tells the total, the remaining pages are fetched all at the same time
+            const Q = window.AppwriteQuery, db = window.appwriteDatabases;
+            const hasOffset = Q && typeof Q.offset === 'function';
+            const first = await db.listDocuments(dbId, collectionId, hasOffset ? [Q.limit(100), Q.offset(0)] : [Q.limit(100)]);
+            const all = (first.documents || []).slice();
+            const total = first.total || all.length;
+            if (!hasOffset || all.length < 100 || all.length >= total) return { documents: all, total: total };
+            const jobs = [];
+            for (let o = 100; o < total; o += 100) jobs.push(db.listDocuments(dbId, collectionId, [Q.limit(100), Q.offset(o)]));
+            const parts = await Promise.all(jobs);
+            parts.forEach(r => all.push(...(r.documents || [])));
+            return { documents: all, total: total };
+        }
+
+        
+
+        function ignoredSet() { try { return new Set(JSON.parse(localStorage.getItem('vfc_bank_ignored') || '[]')); } catch (e) { return new Set(); } }
+        function saveIgnored(set) { try { localStorage.setItem('vfc_bank_ignored', JSON.stringify([...set])); } catch (e) {} }
+        function keyOf(t) { return t.utr || (t.date + '|' + t.credit + '|' + (t.key || '')); }
+        function toggleIgnore(k) { const s = ignoredSet(); s.has(k) ? s.delete(k) : s.add(k); saveIgnored(s); render(); }
+
+        async function readRows(file) {
+            const buf = await file.arrayBuffer();
+            const b = new Uint8Array(buf.slice(0, 4));
+            const isZip = b[0] === 0x50 && b[1] === 0x4B, isBiff = b[0] === 0xD0 && b[1] === 0xCF;
+            if (isZip || isBiff) {
+                if (typeof XLSX === 'undefined') throw new Error('Excel reader could not load (internet?). Please try again, or save the statement as CSV.');
+                const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+                const ws = wb.Sheets[wb.SheetNames[0]];
+                return XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+            }
+            return bcTextToRows(new TextDecoder('utf-8').decode(buf));
+        }
+
+        async function loadStatement(file) {
+            if (!file) return;
+            const msg = document.getElementById('msg');
+            msg.innerHTML = '<span class="muted"><i class="fas fa-spinner fa-spin"></i> Reading statement and loans...</span>';
+            try {
+                TX = bcParseRows(await readRows(file));
+                const [l, p, b] = await Promise.all([
+                    fetchAllDocs(VFC_DB.DB_ID, VFC_DB.LOANS_ID),
+                    fetchAllDocs(VFC_DB.DB_ID, VFC_DB.PAYMENTS_ID),
+                    fetchAllDocs(VFC_DB.DB_ID, VFC_DB.BORROWERS_ID)
+                ]);
+                LOANS = (l.documents || []); PAYS = (p.documents || []); BORS = (b.documents || []);
+                msg.innerHTML = '';
+                document.getElementById('result').style.display = 'block';
+                render();
+            } catch (e) {
+                console.error(e);
+                msg.innerHTML = '<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:10px 14px;border-radius:6px;">' + esc(e.message || e) + '</div>';
+            }
+        }
+
+        function analyse(t) {
+            const utr = String(t.utr || '').toUpperCase();
+            const hit = utr ? PAYS.find(p => String(p.utr || '').toUpperCase() === utr) : null;
+            if (hit) return { state: 'done', hit };
+            const active = LOANS.filter(x => x.status === 'ACTIVE');
+            const phonesOf = loan => {
+                const same = BORS.filter(b => String(b.full_name || '').trim().toLowerCase() === String(loan.borrower_name || '').trim().toLowerCase());
+                return same.flatMap(b => [b.phone_number, b.whatsapp_number]);
+            };
+            const cands = active.map(loan => ({ loan, ...bcScore(t, loan, phonesOf(loan)) })).filter(x => x.score >= 3).sort((a, b) => b.score - a.score).slice(0, 3);
+            // the same amount on the same day already in Live_Payments for a candidate loan (entered by hand, no UTR)?
+            const maybe = cands.find(c => PAYS.some(p => p.loan_id === c.loan.loan_id && !p.utr && bcNum(p.amount_paid) === t.credit && String(p.payment_date || '').slice(0, 10) === t.date));
+            return { state: maybe ? 'maybe' : 'todo', cands, maybe };
+        }
+
+        function setTab(t) { TAB = t; ['todo','done','other','ign'].forEach(x => document.getElementById('tab' + {todo:'Todo',done:'Done',other:'Other',ign:'Ign'}[x]).classList.toggle('on', x === t)); render(); }
+
+        function render() {
+            const ign = ignoredSet();
+            const rows = TX.map(t => ({ t, a: t.kind === 'upi' ? analyse(t) : { state: 'other' } }));
+            const upi = rows.filter(r => r.t.kind === 'upi');
+            const todo = upi.filter(r => r.a.state !== 'done' && !ign.has(keyOf(r.t)));
+            const done = upi.filter(r => r.a.state === 'done');
+            const other = rows.filter(r => r.t.kind !== 'upi');
+            const ignored = rows.filter(r => ign.has(keyOf(r.t)) && r.a.state !== 'done');
+            const sum = (arr) => arr.reduce((s, r) => s + r.t.credit, 0);
+            document.getElementById('sum').innerHTML =
+                '<div>UPI credits<b>' + upi.length + ' &middot; ' + inr(sum(upi)) + '</b></div>' +
+                '<div>Already recorded<b>' + done.length + '</b></div>' +
+                '<div>To record<b>' + todo.length + ' &middot; ' + inr(sum(todo)) + '</b></div>' +
+                '<div>Other credits (NEFT/IMPS)<b>' + other.length + ' &middot; ' + inr(sum(other)) + '</b></div>';
+            const head = document.getElementById('thead'), body = document.getElementById('tbody');
+            let list;
+            if (TAB === 'done') list = done; else if (TAB === 'other') list = other.filter(r => !ign.has(keyOf(r.t))); else if (TAB === 'ign') list = ignored; else list = todo;
+            head.innerHTML = '<tr><th>Date</th><th>Amount</th><th>Paid by</th><th>UTR / Ref</th><th>' + (TAB === 'done' ? 'Recorded as' : (TAB === 'other' ? 'Details' : 'Matching loan')) + '</th><th></th></tr>';
+            if (!list.length) { body.innerHTML = '<tr><td colspan="6" class="muted" style="padding:20px;text-align:center;">Nothing here.</td></tr>'; return; }
+            body.innerHTML = list.map(r => {
+                const t = r.t, k = keyOf(t);
+                const who = t.kind === 'upi' ? '<b>' + esc(t.payerName) + '</b><br><span class="muted">' + esc(t.payerId) + ' &middot; ' + esc(t.payerBank) + '</span>' : '<span class="muted">' + esc(t.desc.slice(0, 60)) + '</span>';
+                let mid = '';
+                if (TAB === 'done') mid = '<span class="pill ok">Recorded</span> ' + esc(r.a.hit.payment_id || '') + '<br><span class="muted">' + esc(r.a.hit.loan_id || '') + ' &middot; ' + esc(r.a.hit.borrower_name || '') + '</span>';
+                else if (t.kind !== 'upi') mid = '<span class="muted">' + esc(t.desc) + '</span><br><span class="muted">Not a customer UPI payment - record it by hand in Payment Collection if it is an EMI.</span>';
+                else {
+                    if (r.a.state === 'maybe') mid += '<span class="pill maybe">Probably already entered by hand</span> <span class="muted">(same loan, date and amount exist without UTR)</span><br>';
+                    mid += r.a.cands.length ? r.a.cands.map(c => {
+                        const q = 'payments.html?loan=' + encodeURIComponent(c.loan.loan_id) + '&name=' + encodeURIComponent(c.loan.borrower_name || '') + '&amount=' + t.credit + '&date=' + t.date + '&utr=' + encodeURIComponent(t.utr);
+                        const cls = c.score >= 6 ? 'hi' : (c.score >= 4 ? 'md' : 'lo');
+                        return '<div class="cand"><b>' + esc(c.loan.borrower_name) + '</b> <span class="muted">' + esc(c.loan.loan_id) + '</span> <span class="pill ' + cls + '">' + bcConfidence(c.score) + '</span><small>' + esc(c.why.join(', ')) + '</small><a class="btn-rec" href="' + q + '" target="_blank">Record payment &rarr;</a></div>';
+                    }).join('') : '<span class="muted">No loan matches automatically. Open Payment Collection and choose the loan yourself.</span>';
+                }
+                const act = (TAB === 'done') ? '' : '<button class="btn-small" onclick="toggleIgnore(\'' + esc(k).replace(/'/g, '') + '\')">' + (ign.has(k) ? 'Un-ignore' : 'Ignore') + '</button>';
+                return '<tr class="' + (TAB === 'done' ? 'done' : '') + '"><td>' + esc(t.date.split('-').reverse().join('-')) + '</td><td><b>' + inr(t.credit) + '</b></td><td>' + who + '</td><td style="font-family:monospace;font-size:12px;">' + esc(t.utr || t.key || '') + '</td><td>' + mid + '</td><td>' + act + '</td></tr>';
+            }).join('');
+        }
+    </script>
+</body>
+</html>
