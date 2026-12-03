@@ -169,19 +169,26 @@
 
         /* ===== Helpers: fetch ALL records (not just the first 100) ===== */
         async function fetchAllDocs(dbId, collectionId) {
-            const all = [];
-            const hasOffset = window.AppwriteQuery && typeof window.AppwriteQuery.offset === 'function';
-            let offset = 0;
-            while (true) {
-                const queries = [window.AppwriteQuery.limit(100)];
-                if (hasOffset) queries.push(window.AppwriteQuery.offset(offset));
-                const res = await window.appwriteDatabases.listDocuments(dbId, collectionId, queries);
-                const docs = res.documents || [];
-                all.push(...docs);
-                if (!hasOffset || docs.length < 100) break;
-                offset += 100;
-            }
-            return { documents: all };
+            // FAST: first page tells the total, the remaining pages are fetched all at the same time
+            const Q = window.AppwriteQuery, db = window.appwriteDatabases;
+            const hasOffset = Q && typeof Q.offset === 'function';
+            const first = await db.listDocuments(dbId, collectionId, hasOffset ? [Q.limit(100), Q.offset(0)] : [Q.limit(100)]);
+            const all = (first.documents || []).slice();
+            const total = first.total || all.length;
+            if (!hasOffset || all.length < 100 || all.length >= total) return { documents: all, total: total };
+            const jobs = [];
+            for (let o = 100; o < total; o += 100) jobs.push(db.listDocuments(dbId, collectionId, [Q.limit(100), Q.offset(o)]));
+            const parts = await Promise.all(jobs);
+            parts.forEach(r => all.push(...(r.documents || [])));
+            return { documents: all, total: total };
+        }
+
+        /* one tiny request: has anybody added/removed a record since this page loaded? (no need to re-download everything if not) */
+        async function collectionChanged(collectionId, cachedCount) {
+            try {
+                const r = await window.appwriteDatabases.listDocuments(VFC_DB.DB_ID, collectionId, [window.AppwriteQuery.limit(1)]);
+                return r.total !== cachedCount;
+            } catch (e) { return true; }
         }
 
         function last10Digits(v) {
@@ -360,14 +367,17 @@
             }
 
             const submitBtn = document.getElementById('submitBtn');
+            if (submitBtn.disabled) return false;          // block double click / double entry
             submitBtn.disabled = true;
             submitBtn.innerText = "Saving Loan & Sending WhatsApp...";
 
             try {
                 // Refresh the latest loans from the database BEFORE saving (so the Loan ID and ACTIVE check are never stale)
                 try {
-                    const freshCheck = await fetchAllDocs(VFC_DB.DB_ID, VFC_DB.LOANS_ID);
-                    allLoans = freshCheck.documents || allLoans;
+                    if (await collectionChanged(VFC_DB.LOANS_ID, allLoans.length)) {   // re-download only if somebody added a loan meanwhile
+                        const freshCheck = await fetchAllDocs(VFC_DB.DB_ID, VFC_DB.LOANS_ID);
+                        allLoans = freshCheck.documents || allLoans;
+                    }
                 } catch (e) { console.warn("Could not refresh loans:", e); }
 
                 if (allLoans.some(l => isSameBorrowerLoan(l, borrowerName, borrowerPhone) && l.status === 'ACTIVE')) {

@@ -167,7 +167,10 @@
                     </div>
                 </div>
 
-                <!-- Pre-close / Force-close (Credit Vault only) -->
+                <!-- Pre-close / Force-close (Credit Vault only): hidden until the staff presses this button -->
+                <div id="fcOpenRow" style="display:none; margin:6px 0 14px;">
+                    <button type="button" onclick="openForeclosure()" style="background:#fff; color:#0F1D36; border:1px solid #0F1D36; padding:10px 16px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fas fa-flag-checkered"></i> Pre-close this loan</button>
+                </div>
                 <div id="foreclosureBox" style="display:none; margin:6px 0 18px; padding:14px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc;">
                     <div style="font-weight:800; color:#0F1D36; margin-bottom:8px;"><i class="fas fa-flag-checkered"></i> Pre-close / Force-close (Credit Vault)</div>
                     <div id="fcBreakdown" style="font-size:13px; line-height:1.9; color:#334155;"></div>
@@ -178,6 +181,7 @@
                         </div>
                     </div>
                     <button type="button" id="fcUseBtn" onclick="useForeclosure()" style="background:#0F1D36; color:#fff; border:none; padding:11px 16px; border-radius:8px; font-weight:700; cursor:pointer;">Use this pre-close amount</button>
+                    <button type="button" id="fcHideBtn" onclick="closeForeclosureBox()" style="background:#fff; color:#475569; border:1px solid #94a3b8; padding:10px 14px; border-radius:8px; font-weight:700; cursor:pointer; margin-left:6px;">Close pre-close box</button>
                     <button type="button" id="fcCancelBtn" onclick="cancelForeclosure(true)" style="display:none; background:#fff; color:#C53030; border:1px solid #C53030; padding:10px 14px; border-radius:8px; font-weight:700; cursor:pointer; margin-left:6px;">Cancel pre-close</button>
                     <div id="fcActiveNote" style="display:none; margin-top:10px; color:#2F855A; font-weight:700;">Pre-close is ON: the amount is filled above. Pressing Submit will record it and CLOSE the loan.</div>
                 </div>
@@ -198,19 +202,26 @@
 
         /* ===== Helper: fetch ALL records (not just the first 100) ===== */
         async function fetchAllDocs(dbId, collectionId) {
-            const all = [];
-            const hasOffset = window.AppwriteQuery && typeof window.AppwriteQuery.offset === 'function';
-            let offset = 0;
-            while (true) {
-                const queries = [window.AppwriteQuery.limit(100)];
-                if (hasOffset) queries.push(window.AppwriteQuery.offset(offset));
-                const res = await window.appwriteDatabases.listDocuments(dbId, collectionId, queries);
-                const docs = res.documents || [];
-                all.push(...docs);
-                if (!hasOffset || docs.length < 100) break;
-                offset += 100;
-            }
-            return { documents: all };
+            // FAST: first page tells the total, the remaining pages are fetched all at the same time
+            const Q = window.AppwriteQuery, db = window.appwriteDatabases;
+            const hasOffset = Q && typeof Q.offset === 'function';
+            const first = await db.listDocuments(dbId, collectionId, hasOffset ? [Q.limit(100), Q.offset(0)] : [Q.limit(100)]);
+            const all = (first.documents || []).slice();
+            const total = first.total || all.length;
+            if (!hasOffset || all.length < 100 || all.length >= total) return { documents: all, total: total };
+            const jobs = [];
+            for (let o = 100; o < total; o += 100) jobs.push(db.listDocuments(dbId, collectionId, [Q.limit(100), Q.offset(o)]));
+            const parts = await Promise.all(jobs);
+            parts.forEach(r => all.push(...(r.documents || [])));
+            return { documents: all, total: total };
+        }
+
+        /* one tiny request: has anybody added/removed a record since this page loaded? (no need to re-download everything if not) */
+        async function collectionChanged(collectionId, cachedCount) {
+            try {
+                const r = await window.appwriteDatabases.listDocuments(VFC_DB.DB_ID, collectionId, [window.AppwriteQuery.limit(1)]);
+                return r.total !== cachedCount;
+            } catch (e) { return true; }
         }
 
         /* Today's date in LOCAL time as yyyy-mm-dd (valueAsDate uses UTC and can show yesterday early in the morning) */
@@ -348,11 +359,18 @@
             } catch (e) { /* hint only */ }
         }
 
+        let fcOpen = false;                       // the pre-close box is shown only after "Pre-close this loan" is pressed
+        function openForeclosure() { fcOpen = true; renderForeclosureBox(); }
+        function closeForeclosureBox() { cancelForeclosure(true); fcOpen = false; renderForeclosureBox(); }
+
         function renderForeclosureBox() {
             const box = document.getElementById('foreclosureBox');
             if (!box) return;
             const loan = selectedLoanData;
-            if (!loan || isPersonalLoan(loan)) { box.style.display = 'none'; return; }
+            const openRow = document.getElementById('fcOpenRow');
+            if (!loan || isPersonalLoan(loan)) { box.style.display = 'none'; if (openRow) openRow.style.display = 'none'; return; }
+            if (!fcOpen && !foreclosureMode) { box.style.display = 'none'; if (openRow) openRow.style.display = 'block'; return; }
+            if (openRow) openRow.style.display = 'none';
             const totalPaid = parseFloat(document.getElementById('Paid_Amount').dataset.totalPaidSoFar) || 0;
             const fc = computeForeclosure(loan, totalPaid, document.getElementById('Date_field').value);
             if (!fc) { box.style.display = 'none'; return; }
@@ -510,7 +528,7 @@
             document.getElementById('Paid_Amount').dataset.totalTenure = totalTenure;
             document.getElementById('Paid_Amount').dataset.paidCount = paidCount;
 
-            cancelForeclosure(false);
+            cancelForeclosure(false); fcOpen = false;
             updateCalculations();
             renderForeclosureBox();
             showLateHint();
@@ -577,7 +595,7 @@
             const fb = document.getElementById('foreclosureBox'); if (fb) fb.style.display = 'none';
             const fn = document.getElementById('fcActiveNote'); if (fn) fn.style.display = 'none';
             const fcb = document.getElementById('fcCancelBtn'); if (fcb) fcb.style.display = 'none';
-            selectedLoanData = null; // IMPORTANT: forget the old loan so it can't be used by mistake
+            fcOpen = false; selectedLoanData = null; // IMPORTANT: forget the old loan so it can't be used by mistake
         }
 
         async function validatePayment(event) {

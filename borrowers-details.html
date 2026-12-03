@@ -17,8 +17,10 @@
             const loggedUser = sessionStorage.getItem('velfincorp_logged_user');
             const userRole = sessionStorage.getItem('velfincorp_role');
             window.pageshow = function(event) {
-                if (event.persisted || !sessionStorage.getItem('velfincorp_logged_user')) {
-                    window.location.replace('login.html');
+                if (!sessionStorage.getItem('velfincorp_logged_user')) {
+                    window.location.replace('login.html');          // really logged out
+                } else if (event.persisted) {
+                    window.location.reload();                       // came back with the Back button: just refresh, stay logged in
                 }
             };
             const publicPages = ['index.html', 'login.html', 'contact.html', ''];
@@ -350,19 +352,26 @@
 
         /* ===== Helper: fetch ALL records (not just the first 100) ===== */
         async function fetchAllDocs(dbId, collectionId) {
-            const all = [];
-            const hasOffset = window.AppwriteQuery && typeof window.AppwriteQuery.offset === 'function';
-            let offset = 0;
-            while (true) {
-                const queries = [window.AppwriteQuery.limit(100)];
-                if (hasOffset) queries.push(window.AppwriteQuery.offset(offset));
-                const res = await window.appwriteDatabases.listDocuments(dbId, collectionId, queries);
-                const docs = res.documents || [];
-                all.push(...docs);
-                if (!hasOffset || docs.length < 100) break;
-                offset += 100;
-            }
-            return { documents: all };
+            // FAST: first page tells the total, the remaining pages are fetched all at the same time
+            const Q = window.AppwriteQuery, db = window.appwriteDatabases;
+            const hasOffset = Q && typeof Q.offset === 'function';
+            const first = await db.listDocuments(dbId, collectionId, hasOffset ? [Q.limit(100), Q.offset(0)] : [Q.limit(100)]);
+            const all = (first.documents || []).slice();
+            const total = first.total || all.length;
+            if (!hasOffset || all.length < 100 || all.length >= total) return { documents: all, total: total };
+            const jobs = [];
+            for (let o = 100; o < total; o += 100) jobs.push(db.listDocuments(dbId, collectionId, [Q.limit(100), Q.offset(o)]));
+            const parts = await Promise.all(jobs);
+            parts.forEach(r => all.push(...(r.documents || [])));
+            return { documents: all, total: total };
+        }
+
+        /* one tiny request: has anybody added/removed a record since this page loaded? (no need to re-download everything if not) */
+        async function collectionChanged(collectionId, cachedCount) {
+            try {
+                const r = await window.appwriteDatabases.listDocuments(VFC_DB.DB_ID, collectionId, [window.AppwriteQuery.limit(1)]);
+                return r.total !== cachedCount;
+            } catch (e) { return true; }
         }
 
         function setTodayDateDDMMYYYY() {
@@ -669,10 +678,38 @@
             }
 
             const submitBtn = document.querySelector('.btn-submit');
+            if (submitBtn.disabled) return false;          // block double click / double entry
             submitBtn.innerText = "Saving Fast...";
             submitBtn.disabled = true;
 
+            /* the same person must not be entered twice: Aadhaar / PAN = hard stop, phone number = ask */
+            const onlyDigits = v => String(v || '').replace(/\D/g, '');
+            const last10 = v => onlyDigits(v).slice(-10);
+            function findDuplicateBorrower(list) {
+                const aad = onlyDigits(document.getElementById('Aadhar_Number').value);
+                const pan = String(document.getElementById('pan_number').value || '').trim().toUpperCase();
+                const ph = last10(document.getElementById('Phone_Number').value);
+                for (const b of list) {
+                    if (aad.length === 12 && onlyDigits(b.aadhar_number) === aad) return { b, why: 'Aadhaar number' };
+                    if (pan.length === 10 && String(b.pan_number || '').toUpperCase() === pan) return { b, why: 'PAN number' };
+                }
+                if (ph.length === 10) {
+                    const b = list.find(x => last10(x.phone_number) === ph || last10(x.whatsapp_number) === ph);
+                    if (b) return { b, why: 'Phone number', soft: true };
+                }
+                return null;
+            }
+            function dupMessage(d) {
+                return 'இந்த ' + d.why + ' ஏற்கனவே பதிவில் உள்ளது!\n\nName: ' + (d.b.full_name || '') + '\nBorrower ID: ' + (d.b.borrower_id || '') +
+                       '\nPhone: ' + (d.b.phone_number || '');
+            }
+
             try {
+                const dupNow = findDuplicateBorrower(cachedBorrowers);
+                if (dupNow) {
+                    if (!dupNow.soft) { alert(dupMessage(dupNow) + '\n\nமீண்டும் சேர்க்க முடியாது.'); return false; }
+                    if (!confirm(dupMessage(dupNow) + '\n\nஇதே phone number-ல் இன்னொரு நபரை சேர்க்கவா?')) return false;
+                }
                 async function uploadFileToStorage(fileElementId) {
                     const fileInput = document.getElementById(fileElementId);
                     if (fileInput && fileInput.files.length > 0) {
@@ -747,8 +784,13 @@
                 let createdBorrower = null;
                 for (let attempt = 0; attempt < 3; attempt++) {
                     try {
-                        const fresh = await fetchAllDocs(VFC_DB.DB_ID, VFC_DB.BORROWERS_ID);
-                        cachedBorrowers = fresh.documents || cachedBorrowers;
+                        // only re-download all borrowers when somebody else added one meanwhile (usually just 1 tiny request)
+                        if (attempt > 0 || await collectionChanged(VFC_DB.BORROWERS_ID, cachedBorrowers.length)) {
+                            const fresh = await fetchAllDocs(VFC_DB.DB_ID, VFC_DB.BORROWERS_ID);
+                            cachedBorrowers = fresh.documents || cachedBorrowers;
+                            const dupLate = findDuplicateBorrower(cachedBorrowers);
+                            if (dupLate && !dupLate.soft) throw new Error(dupMessage(dupLate).replace(/\n/g, ' '));
+                        }
                         generateSequentialBorrowerID();
                         dataPayload.borrower_id = document.getElementById('Borrower_ID').value;
 
