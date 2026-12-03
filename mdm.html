@@ -350,7 +350,7 @@
         }
 
         async function sendAlert(id) {
-            const t = prompt('Customer phone-ல் காட்ட வேண்டிய செய்தி (காலியா விட்டால் பழைய செய்தி நீங்கும்):', 'நாளை உங்கள் EMI நாள். தயவு செய்து செலுத்தவும். - Vel Fin Corp');
+            const t = prompt('Customer phone-ல் காட்ட வேண்டிய செய்தி (காலியா விட்டால் பழைய செய்தி நீங்கும்):', '');
             if (t === null) return;
             try { await api({ action: 'alert', id, text: t }); toast('செய்தி அனுப்பப்பட்டது.'); loadList(); } catch (e) { toast(e.message, true); }
         }
