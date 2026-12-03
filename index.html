@@ -7,149 +7,336 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>Vel Fin Corp - Trust, Finance & Prosperity</title>
+    <meta name="description" content="Vel Fin Corp, Pappireddipatti, Dharmapuri. Product financing and personal loans repaid in small weekly or daily instalments.">
     <link rel="icon" type="image/jpeg" href="velfincorp-logo.jpeg">
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <style>
         :root {
             --navy: #0F1D36;
+            --navy-2: #1A2E52;
             --gold: #C5A059;
-            --red: #C53030;
-            --bg-color: #F8F9FB;
-            --text-main: #2D3748;
+            --gold-soft: #F4EBD6;
+            --red: #B72B2B;
+            --green: #1F8A5B;
+            --mist: #EEF2F8;
+            --text: #2D3748;
+            --muted: #5B6779;
             --white: #FFFFFF;
-
-            /* Fibonacci Spacing Scale */
-            --fib-xs: 8px;
-            --fib-sm: 13px;
-            --fib-md: 21px;
-            --fib-lg: 34px;
-            --fib-xl: 55px;
-            --fib-xxl: 89px;
         }
-
+        * { box-sizing: border-box; }
         html { scroll-behavior: smooth; }
-        body { font-family: 'Manrope', Arial, sans-serif; background-color: var(--bg-color); color: var(--text-main); margin: 0; padding: 0; }
+        body { font-family: 'Manrope', Arial, sans-serif; background: var(--white); color: var(--text); margin: 0; line-height: 1.7; -webkit-font-smoothing: antialiased; }
+        h1, h2, h3 { font-family: 'Fraunces', Georgia, serif; font-weight: 600; line-height: 1.18; margin: 0; color: var(--navy); }
+        a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+        .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
 
-        /* Navigation Bar */
-        nav { background-color: var(--navy); color: var(--white); display: flex; justify-content: space-between; align-items: center; padding: var(--fib-md) var(--fib-xxl); border-bottom: 3px solid var(--gold); box-shadow: 0 4px 20px rgba(15, 29, 54, 0.15); flex-wrap: wrap; gap: var(--fib-sm); }
-        .brand-container { display: flex; align-items: center; gap: var(--fib-sm); }
-        .nav-logo { height: 48px; width: 48px; object-fit: cover; border-radius: 50%; border: 2px solid var(--gold); background: var(--white); padding: 2px; }
-        .logo-text-area { font-family: 'Cinzel', serif; font-size: 20px; font-weight: bold; color: var(--gold); letter-spacing: 1.5px; line-height: 1.1; }
-        .logo-subtext { font-size: 9px; color: #E2E8F0; letter-spacing: 2px; font-family: 'Manrope', sans-serif; text-transform: uppercase; }
-        .nav-links { display: flex; gap: var(--fib-lg); align-items: center; flex-wrap: wrap; }
-        .nav-links a { color: var(--white); text-decoration: none; font-weight: 600; font-size: 14px; transition: 0.3s; }
-        .nav-links a:hover { color: var(--gold); }
-        .btn-login-nav { background-color: var(--gold); color: var(--navy) !important; padding: var(--fib-xs) var(--fib-md); border-radius: 4px; font-weight: bold; box-shadow: 0 2px 10px rgba(197, 160, 89, 0.3); }
-        .btn-login-nav:hover { background-color: var(--white); color: var(--navy) !important; }
+        /* ---------- Header ---------- */
+        .site-header { background: var(--navy); border-bottom: 3px solid var(--gold); position: sticky; top: 0; z-index: 50; }
+        .site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-top: 12px; padding-bottom: 12px; flex-wrap: wrap; }
+        .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+        .brand img { height: 46px; width: 46px; border-radius: 50%; border: 2px solid var(--gold); background: #fff; padding: 2px; object-fit: cover; }
+        .brand b { font-family: 'Cinzel', serif; color: var(--gold); font-size: 20px; letter-spacing: 1.5px; display: block; line-height: 1.1; }
+        .brand small { color: #E2E8F0; font-size: 9px; letter-spacing: 2px; text-transform: uppercase; }
+        .main-nav { display: flex; align-items: center; gap: 30px; }
+        .main-nav a { color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; }
+        .main-nav a:hover { color: var(--gold); }
+        .main-nav a.nav-login { background: var(--gold); color: var(--navy); padding: 9px 20px; border-radius: 6px; font-weight: 800; }
+        .main-nav a.nav-login:hover { background: #fff; color: var(--navy); }
 
-        /* Hero Section */
-        .hero { text-align: center; padding: var(--fib-xxl) var(--fib-lg); background: linear-gradient(rgba(15, 29, 54, 0.92), rgba(15, 29, 54, 0.92)), url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1400&q=80'); background-size: cover; background-position: center; color: var(--white); border-bottom: 5px solid var(--gold); }
-        .hero-logo-badge { width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--gold); object-fit: cover; margin-bottom: var(--fib-md); box-shadow: 0 0 30px rgba(197, 160, 89, 0.5); background: var(--white); padding: 4px; }
-        .hero h1 { font-family: 'Cinzel', serif; font-size: 42px; color: var(--gold); margin-bottom: var(--fib-sm); letter-spacing: 1.5px; }
-        .hero p { font-size: 17px; max-width: 750px; margin: 0 auto var(--fib-xl) auto; color: #cbd5e1; line-height: 1.8; }
-        .hero-buttons { display: flex; gap: var(--fib-md); justify-content: center; flex-wrap: wrap; }
-        .btn-cta { background-color: var(--gold); color: var(--navy); padding: var(--fib-sm) var(--fib-xl); font-size: 16px; font-weight: bold; border-radius: 6px; text-decoration: none; transition: 0.3s; display: inline-block; box-shadow: 0 4px 15px rgba(197, 160, 89, 0.3); }
-        .btn-cta:hover { background-color: var(--white); transform: translateY(-2px); }
-        .btn-cta.outline { background: transparent; color: var(--gold); border: 2px solid var(--gold); box-shadow: none; }
-        .btn-cta.outline:hover { background: var(--gold); color: var(--navy); }
+        /* ---------- Hero ---------- */
+        .hero { background: radial-gradient(900px 480px at 85% 10%, rgba(197,160,89,.16), transparent 60%), linear-gradient(180deg, var(--navy) 0%, #12264A 100%); color: #fff; padding: 72px 0 84px; }
+        .hero .wrap { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; }
+        .hero h1 { color: #fff; font-size: clamp(34px, 4.6vw, 54px); letter-spacing: -.5px; max-width: 14em; }
+        .hero p.lead { color: #CBD5E1; font-size: 18px; max-width: 34em; margin: 22px 0 32px; }
+        .btn-row { display: flex; gap: 14px; flex-wrap: wrap; }
+        .btn { display: inline-flex; align-items: center; gap: 9px; padding: 14px 26px; border-radius: 8px; font-weight: 800; font-size: 15px; text-decoration: none; border: 2px solid transparent; transition: background .2s, color .2s, border-color .2s; }
+        .btn-gold { background: var(--gold); color: var(--navy); }
+        .btn-gold:hover { background: #fff; }
+        .btn-line { border-color: rgba(255,255,255,.45); color: #fff; }
+        .btn-line:hover { border-color: var(--gold); color: var(--gold); }
+        .hero-ticks { list-style: none; margin: 34px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 26px; color: #E2E8F0; font-size: 14px; font-weight: 600; }
+        .hero-ticks i { color: var(--gold); margin-right: 8px; }
 
-        /* Features / Services Section */
-        .features { max-width: 1200px; margin: var(--fib-xxl) auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--fib-lg); padding: 0 var(--fib-md); }
-        .feature-card { background: var(--white); padding: var(--fib-xl) var(--fib-lg); border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 29, 54, 0.06); border-top: 5px solid var(--navy); transition: 0.3s; }
-        .feature-card:hover { transform: translateY(-5px); box-shadow: 0 15px 35px rgba(15, 29, 54, 0.1); border-top-color: var(--gold); }
-        .feature-card i { font-size: 32px; color: var(--gold); margin-bottom: var(--fib-md); }
-        .feature-card h3 { color: var(--navy); font-family: 'Cinzel', serif; margin-bottom: var(--fib-sm); font-size: 20px; }
-        .feature-card p { color: #475569; font-size: 14px; line-height: 1.8; }
+        /* Loan card (the memorable element) */
+        .loan-card { background: #fff; color: var(--text); border-radius: 16px; padding: 26px 26px 22px; box-shadow: 0 30px 60px rgba(0,0,0,.35); border-top: 6px solid var(--gold); }
+        .lc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+        .lc-top h3 { font-size: 20px; }
+        .lc-top span { color: var(--muted); font-size: 13px; }
+        .lc-tag { background: #E7F5EE; color: var(--green); font-weight: 800; font-size: 12px; padding: 5px 11px; border-radius: 99px; white-space: nowrap; }
+        .bars { display: flex; align-items: flex-end; gap: 5px; height: 96px; margin: 26px 0 10px; }
+        .bars i { flex: 1; border-radius: 3px 3px 0 0; background: #E2E8F0; height: var(--h); }
+        .bars i.on { background: linear-gradient(180deg, #D8B66F, var(--gold)); transform-origin: bottom; animation: rise .7s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--i) * 55ms + 250ms); }
+        @keyframes rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+        .lc-weeks { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-weight: 600; }
+        .lc-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; padding-top: 18px; border-top: 1px solid #E5E9F0; }
+        .lc-stats b { display: block; font-family: 'Fraunces', serif; font-size: 22px; color: var(--navy); font-weight: 600; }
+        .lc-stats span { font-size: 12px; color: var(--muted); }
+        .lc-foot { margin-top: 16px; background: var(--mist); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--navy-2); display: flex; align-items: center; gap: 10px; font-weight: 600; }
+        .lc-foot i { color: #25D366; font-size: 18px; }
+        .lc-note { text-align: center; color: #94A3B8; font-size: 12px; margin-top: 12px; }
 
-        /* Partner Section */
-        .partner { background: var(--navy); border-top: 5px solid var(--gold); border-bottom: 5px solid var(--gold); padding: var(--fib-xxl) var(--fib-md); }
-        .partner-inner { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--fib-xl); align-items: start; }
-        .partner h2 { font-family: 'Cinzel', serif; color: var(--gold); font-size: 30px; margin: 0 0 var(--fib-sm) 0; }
-        .partner .lead { color: #cbd5e1; font-size: 15px; line-height: 1.8; margin-bottom: var(--fib-md); }
-        .steps { list-style: none; padding: 0; margin: 0 0 var(--fib-md) 0; }
-        .steps li { color: #E2E8F0; font-size: 14px; line-height: 1.7; margin-bottom: var(--fib-sm); display: flex; gap: var(--fib-sm); align-items: flex-start; }
-        .steps li .num { background: var(--gold); color: var(--navy); font-weight: 800; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 13px; }
-        .direct-contact { color: #cbd5e1; font-size: 14px; line-height: 2; }
-        .direct-contact a { color: var(--gold); text-decoration: none; font-weight: 700; }
+        /* ---------- Trust strip ---------- */
+        .trust { background: var(--white); border-bottom: 1px solid #E5E9F0; }
+        .trust .wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
+        .trust-item { display: flex; gap: 14px; align-items: flex-start; padding: 26px 22px; border-left: 1px solid #E5E9F0; }
+        .trust-item:first-child { border-left: 0; padding-left: 0; }
+        .trust-item i { color: var(--gold); font-size: 22px; margin-top: 3px; }
+        .trust-item b { display: block; color: var(--navy); font-size: 15px; line-height: 1.35; }
+        .trust-item span { font-size: 13px; color: var(--muted); line-height: 1.5; display: block; margin-top: 3px; }
+
+        /* ---------- Generic section ---------- */
+        .sec { padding: 84px 0; }
+        .sec-head { max-width: 640px; margin-bottom: 44px; }
+        .sec-head h2 { font-size: clamp(28px, 3.2vw, 38px); }
+        .sec-head p { color: var(--muted); font-size: 17px; margin: 14px 0 0; }
+
+        /* ---------- Offer ---------- */
+        .offer-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 22px; align-items: stretch; }
+        .offer { background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; padding: 32px 28px; display: flex; flex-direction: column; }
+        .offer .ic { width: 52px; height: 52px; border-radius: 12px; background: var(--gold-soft); color: #8A6A1F; display: grid; place-items: center; font-size: 22px; margin-bottom: 20px; }
+        .offer h3 { font-size: 22px; margin-bottom: 10px; }
+        .offer p { color: var(--muted); font-size: 15px; margin: 0 0 18px; }
+        .offer ul { list-style: none; padding: 0; margin: auto 0 0; font-size: 14px; font-weight: 600; }
+        .offer li { padding: 7px 0 7px 26px; position: relative; border-top: 1px solid rgba(100,116,139,.18); }
+        .offer li::before { content: "\f00c"; font-family: "Font Awesome 6 Free"; font-weight: 900; position: absolute; left: 0; top: 7px; color: var(--green); font-size: 12px; }
+        .offer.lead-offer { background: var(--navy); border-color: var(--navy); color: #E2E8F0; }
+        .offer.lead-offer h3 { color: #fff; }
+        .offer.lead-offer p { color: #CBD5E1; }
+        .offer.lead-offer .ic { background: var(--gold); color: var(--navy); }
+        .offer.lead-offer li { border-top-color: rgba(255,255,255,.14); }
+        .offer.lead-offer li::before { color: var(--gold); }
+
+        /* ---------- Steps ---------- */
+        .how { background: var(--mist); }
+        .how-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; position: relative; counter-reset: s; }
+        .how-grid::before { content: ""; position: absolute; left: 22px; right: 22px; top: 22px; height: 2px; background: repeating-linear-gradient(90deg, var(--gold) 0 8px, transparent 8px 16px); }
+        .how-step { position: relative; }
+        .how-step .n { position: relative; width: 44px; height: 44px; border-radius: 50%; background: var(--navy); color: var(--gold); font-family: 'Fraunces', serif; font-weight: 700; font-size: 19px; display: grid; place-items: center; border: 3px solid var(--mist); box-shadow: 0 0 0 2px var(--gold); }
+        .how-step h3 { font-size: 19px; margin: 20px 0 8px; }
+        .how-step p { font-size: 14.5px; color: var(--muted); margin: 0; }
+
+        /* ---------- Customer band ---------- */
+        .customer { background: var(--gold-soft); }
+        .customer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 28px; flex-wrap: wrap; padding-top: 44px; padding-bottom: 44px; }
+        .customer h2 { font-size: clamp(24px, 2.6vw, 30px); }
+        .customer p { margin: 8px 0 0; color: #5A4A22; font-size: 16px; max-width: 36em; }
+        .btn-navy { background: var(--navy); color: #fff; }
+        .btn-navy:hover { background: var(--navy-2); }
+
+        /* ---------- Partner ---------- */
+        .partner { background: #fff; }
+        .partner-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
+        .partner h2 { font-size: clamp(28px, 3.2vw, 38px); }
+        .partner .lead { color: var(--muted); font-size: 17px; margin: 16px 0 24px; max-width: 34em; }
+        .steps { list-style: none; padding: 0; margin: 0 0 26px; }
+        .steps li { color: var(--text); font-size: 15px; margin-bottom: 14px; display: flex; gap: 14px; align-items: flex-start; }
+        .steps li .num { background: var(--navy); color: var(--gold); font-weight: 800; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 13px; margin-top: 1px; }
+        .direct-contact { font-size: 15px; line-height: 2; color: var(--text); padding: 16px 20px; background: var(--mist); border-radius: 10px; }
+        .direct-contact i { color: var(--gold); width: 22px; }
+        .direct-contact a { color: var(--navy); text-decoration: none; font-weight: 700; }
         .direct-contact a:hover { text-decoration: underline; }
-        .partner-form { background: var(--white); padding: var(--fib-lg); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
-        .partner-form h3 { font-family: 'Cinzel', serif; color: var(--navy); margin: 0 0 var(--fib-md) 0; font-size: 18px; }
-        .pf-group { margin-bottom: var(--fib-sm); }
-        .pf-group label { display: block; font-weight: 600; color: var(--navy); font-size: 13px; margin-bottom: 6px; }
-        .pf-group input, .pf-group select { width: 100%; padding: 11px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; box-sizing: border-box; font-family: inherit; }
-        .pf-group input:focus, .pf-group select:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 3px rgba(197, 160, 89, 0.15); }
-        .btn-whatsapp { width: 100%; background: #25D366; color: #fff; border: none; padding: 13px; border-radius: 6px; font-size: 15px; font-weight: 800; cursor: pointer; margin-top: var(--fib-xs); transition: 0.3s; }
+        .partner-form { background: var(--navy); padding: 34px; border-radius: 16px; box-shadow: 0 24px 50px rgba(15,29,54,.22); }
+        .partner-form h3 { color: var(--gold); margin: 0 0 22px; font-size: 22px; }
+        .pf-group { margin-bottom: 14px; }
+        .pf-group label { display: block; font-weight: 600; color: #E2E8F0; font-size: 13px; margin-bottom: 6px; }
+        .pf-group input, .pf-group select { width: 100%; padding: 12px; border: 1px solid transparent; border-radius: 8px; font-size: 15px; font-family: inherit; background: #fff; }
+        .pf-group input:focus, .pf-group select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(197,160,89,.35); outline: none; }
+        .btn-whatsapp { width: 100%; background: #25D366; color: #fff; border: none; padding: 14px; border-radius: 8px; font-size: 16px; font-weight: 800; cursor: pointer; margin-top: 8px; font-family: inherit; }
         .btn-whatsapp:hover { background: #1ea952; }
-        .pf-note { font-size: 12px; color: #64748b; margin-top: var(--fib-sm); line-height: 1.6; }
+        .pf-note { font-size: 12px; color: #94A3B8; margin-top: 14px; line-height: 1.6; }
 
-        /* Professional Footer */
-        footer { background-color: var(--navy); color: #E2E8F0; text-align: center; padding: var(--fib-xxl) var(--fib-md); border-top: 3px solid var(--gold); line-height: 1.9; }
-        .footer-content { max-width: 700px; margin: 0 auto; }
-        footer strong { color: var(--gold); font-size: 20px; font-family: 'Cinzel', serif; display: block; margin-bottom: var(--fib-md); letter-spacing: 1px; }
-        .footer-info-item { margin-bottom: var(--fib-xs); font-size: 14px; }
-        .footer-bottom { margin-top: var(--fib-xl); padding-top: var(--fib-md); border-top: 1px solid rgba(255, 255, 255, 0.1); font-size: 12px; color: #94A3B8; }
+        /* ---------- Footer ---------- */
+        .site-footer { background: var(--navy); color: #CBD5E1; border-top: 3px solid var(--gold); font-size: 14px; line-height: 1.8; }
+        .site-footer .wrap { padding-top: 56px; padding-bottom: 28px; }
+        .foot-grid { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.3fr; gap: 40px; }
+        .site-footer h4 { color: #fff; font-family: 'Manrope', sans-serif; font-size: 15px; margin: 0 0 14px; font-weight: 800; }
+        .foot-brand b { font-family: 'Cinzel', serif; color: var(--gold); font-size: 22px; letter-spacing: 1.5px; display: block; }
+        .foot-brand small { display: block; letter-spacing: 2px; font-size: 10px; text-transform: uppercase; color: #94A3B8; margin: 2px 0 14px; }
+        .site-footer ul { list-style: none; margin: 0; padding: 0; }
+        .site-footer li { margin-bottom: 6px; }
+        .site-footer a { color: #CBD5E1; text-decoration: none; }
+        .site-footer a:hover { color: var(--gold); text-decoration: underline; }
+        .site-footer i { color: var(--gold); width: 20px; }
+        .foot-bottom { margin-top: 40px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,.12); font-size: 12.5px; color: #94A3B8; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
-        @media (max-width: 768px) {
-            nav { padding: var(--fib-sm) var(--fib-md); }
-            .hero h1 { font-size: 30px; }
+        /* ---------- Responsive ---------- */
+        @media (max-width: 960px) {
+            .hero .wrap, .partner-inner { grid-template-columns: 1fr; gap: 40px; }
+            .hero { padding: 48px 0 56px; }
+            .offer-grid { grid-template-columns: 1fr; }
+            .trust .wrap { grid-template-columns: 1fr 1fr; }
+            .trust-item:nth-child(3) { border-left: 0; padding-left: 0; }
+            .how-grid { grid-template-columns: 1fr 1fr; row-gap: 36px; }
+            .how-grid::before { display: none; }
+            .foot-grid { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 560px) {
+            .wrap { padding: 0 18px; }
+            .main-nav { gap: 16px; }
+            .main-nav a { font-size: 13px; }
+            .main-nav a.nav-login { padding: 8px 14px; }
+            .brand small { display: none; }
+            .sec { padding: 56px 0; }
+            .trust .wrap { grid-template-columns: 1fr; }
+            .trust-item { border-left: 0; padding: 16px 0; border-top: 1px solid #E5E9F0; }
+            .trust-item:first-child { border-top: 0; }
+            .how-grid { grid-template-columns: 1fr; }
+            .foot-grid { grid-template-columns: 1fr; }
+            .partner-form { padding: 24px 20px; }
+            .btn { width: 100%; justify-content: center; }
+            .lc-stats b { font-size: 18px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            .bars i.on { animation: none; }
         }
     </style>
 </head>
 <body>
 
-    <!-- Navigation Bar -->
-    <nav>
-        <div class="brand-container">
-            <img src="velfincorp-logo.jpeg" alt="Vel Fin Corp Logo" class="nav-logo">
+    <!-- Header: only the main pages. Policies live in the footer. -->
+    <header class="site-header">
+        <div class="wrap">
+            <a class="brand" href="index.html">
+                <img src="velfincorp-logo.jpeg" alt="Vel Fin Corp logo">
+                <span><b>VEL FIN CORP</b><small>Trust &bull; Finance &bull; Prosperity</small></span>
+            </a>
+            <nav class="main-nav" aria-label="Main">
+                <a href="index.html">Home</a>
+                <a href="about-us.html">About Us</a>
+                <a href="contact-us.html">Contact Us</a>
+                <a href="login.html" class="nav-login">Secure Login</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+    <!-- Hero -->
+    <section class="hero">
+        <div class="wrap">
             <div>
-                <div class="logo-text-area">VEL FIN CORP</div>
-                <div class="logo-subtext">Trust • Finance • Prosperity</div>
+                <h1>Get what your family needs. Pay a little every week.</h1>
+                <p class="lead">Vel Fin Corp offers product financing and personal loans from Pappireddipatti, Dharmapuri, with clear terms and small weekly or daily instalments.</p>
+                <div class="btn-row">
+                    <a href="login.html" class="btn btn-gold"><i class="fas fa-mobile-screen-button"></i> Pay your EMI</a>
+                    <a href="#partner" class="btn btn-line"><i class="fas fa-store"></i> Become a retailer partner</a>
+                </div>
+                <ul class="hero-ticks">
+                    <li><i class="fas fa-circle-check"></i>Pay by UPI</li>
+                    <li><i class="fas fa-circle-check"></i>WhatsApp receipt every time</li>
+                    <li><i class="fas fa-circle-check"></i>Your own online portal</li>
+                </ul>
+            </div>
+
+            <div>
+                <div class="loan-card" aria-label="Sample view of the borrower portal">
+                    <div class="lc-top">
+                        <div>
+                            <h3>Smartphone loan</h3>
+                            <span>Weekly EMI of ₹1,000</span>
+                        </div>
+                        <div class="lc-tag">On track</div>
+                    </div>
+                    <div class="bars" aria-hidden="true" id="bars"></div>
+                    <div class="lc-weeks"><span>Week 1</span><span>12 of 20 weeks paid</span><span>Week 20</span></div>
+                    <div class="lc-stats">
+                        <div><b>₹12,000</b><span>Paid so far</span></div>
+                        <div><b>₹8,000</b><span>Balance</span></div>
+                        <div><b>8</b><span>EMIs left</span></div>
+                    </div>
+                    <div class="lc-foot"><i class="fab fa-whatsapp"></i> Receipt sent to your WhatsApp</div>
+                </div>
+                <div class="lc-note">Sample view. Your own portal shows your real loan.</div>
             </div>
         </div>
-        <div class="nav-links">
-            <a href="index.html">Home</a>
-            <a href="contact-us.html">Contact Us</a>
-            <a href="login.html" class="btn-login-nav">Secure Login</a>
-        </div>
-    </nav>
+    </section>
 
-    <!-- Hero Section -->
-    <div class="hero">
-        <img src="velfincorp-logo.jpeg" alt="Vel Fin Corp Emblem" class="hero-logo-badge">
-        <h1>VEL FIN CORP</h1>
-        <p>Empowering your financial growth through structured credit solutions, asset financing, and transparent corporate loan management systems.</p>
-        <div class="hero-buttons">
-            <a href="#partner" class="btn-cta">Become a Retailer Partner</a>
+    <!-- Trust strip -->
+    <section class="trust" aria-label="About the company">
+        <div class="wrap">
+            <div class="trust-item"><i class="fas fa-file-invoice"></i><div><b>GST registered</b><span>GSTIN 33BIEPP8028C3ZF</span></div></div>
+            <div class="trust-item"><i class="fas fa-location-dot"></i><div><b>Local office</b><span>Pappireddipatti, Dharmapuri</span></div></div>
+            <div class="trust-item"><i class="fas fa-file-signature"></i><div><b>Terms in writing</b><span>EMI, schedule and late fee are in your agreement</span></div></div>
+            <div class="trust-item"><i class="fas fa-receipt"></i><div><b>Receipt for every payment</b><span>Sent to your WhatsApp</span></div></div>
         </div>
-    </div>
+    </section>
 
-    <!-- Services Section -->
-    <div class="features">
-        <div class="feature-card">
-            <i class="fas fa-vault"></i>
-            <h3>Credit Vault (Product Financing)</h3>
-            <p>Comprehensive Buy Now Pay Later (BNPL) and structured installment programs customized for consumer electronics, smartphones, home appliances, and furniture retail partners with automated tracking.</p>
+    <!-- What we offer -->
+    <section class="sec" id="services">
+        <div class="wrap">
+            <div class="sec-head">
+                <h2>Loans built around small, regular payments</h2>
+                <p>Choose what you need. Repay in instalments that fit your weekly income.</p>
+            </div>
+            <div class="offer-grid">
+                <article class="offer lead-offer">
+                    <div class="ic"><i class="fas fa-mobile-screen-button"></i></div>
+                    <h3>Credit Vault</h3>
+                    <p>Buy a smartphone, home appliance or furniture from our partner showrooms and pay for it in easy weekly instalments.</p>
+                    <ul>
+                        <li>Take the product home on day one</li>
+                        <li>Fixed weekly EMI, no surprises</li>
+                        <li>Available at partner retailers</li>
+                    </ul>
+                </article>
+                <article class="offer">
+                    <div class="ic"><i class="fas fa-hand-holding-dollar"></i></div>
+                    <h3>Personal Loans</h3>
+                    <p>Short and medium-term money for urgent needs, repaid in daily or weekly instalments.</p>
+                    <ul>
+                        <li>Daily or weekly repayment</li>
+                        <li>Schedule agreed up front</li>
+                        <li>Simple documents</li>
+                    </ul>
+                </article>
+                <article class="offer">
+                    <div class="ic"><i class="fas fa-shield-halved"></i></div>
+                    <h3>Clear records</h3>
+                    <p>Every loan has its own portal, so you can check what you paid and what is left at any time.</p>
+                    <ul>
+                        <li>EMI, balance and due date</li>
+                        <li>Payment history</li>
+                        <li>WhatsApp receipts</li>
+                    </ul>
+                </article>
+            </div>
         </div>
-        <div class="feature-card">
-            <i class="fas fa-hand-holding-usd"></i>
-            <h3>Personal Loans & Liquidity</h3>
-            <p>Flexible short-term and medium-term personal financing facilities designed to address urgent capital requirements and structured via predictable daily or weekly repayment schedules.</p>
+    </section>
+
+    <!-- How it works (a real sequence) -->
+    <section class="sec how" id="how">
+        <div class="wrap">
+            <div class="sec-head">
+                <h2>How a Credit Vault loan works</h2>
+            </div>
+            <div class="how-grid">
+                <div class="how-step"><div class="n">1</div><h3>Choose your product</h3><p>Pick a phone, appliance or furniture at a Vel Fin Corp partner showroom.</p></div>
+                <div class="how-step"><div class="n">2</div><h3>Complete your details</h3><p>Share your ID and address proof and sign the loan agreement.</p></div>
+                <div class="how-step"><div class="n">3</div><h3>Pay your EMI</h3><p>Pay every week by UPI, bank transfer or to our authorised collector.</p></div>
+                <div class="how-step"><div class="n">4</div><h3>Get your receipt</h3><p>Receive a WhatsApp receipt and watch your balance reduce in your portal.</p></div>
+            </div>
         </div>
-        <div class="feature-card">
-            <i class="fas fa-chart-line"></i>
-            <h3>Enterprise Portfolio Management</h3>
-            <p>Advanced digital accounting and ledger frameworks ensuring end-to-end transparency across active loan distributions, repayment collections, delinquency tracking, and automated receipt processing.</p>
+    </section>
+
+    <!-- Existing customers -->
+    <section class="customer" aria-label="Existing customers">
+        <div class="wrap">
+            <div>
+                <h2>Already a customer?</h2>
+                <p>Log in to see your EMI amount, due date, payments made and balance, and to pay by UPI.</p>
+            </div>
+            <a href="login.html" class="btn btn-navy"><i class="fas fa-lock"></i> Secure Login</a>
         </div>
-    </div>
+    </section>
 
     <!-- Become a Retailer Partner -->
-    <section class="partner" id="partner">
-        <div class="partner-inner">
+    <section class="sec partner" id="partner">
+        <div class="wrap partner-inner">
             <div>
                 <h2>Become a Retailer Partner</h2>
-                <p class="lead">Own a mobile, electronics, home appliance, jewellery or furniture showroom? Offer your customers easy weekly installments through Vel Fin Corp Credit Vault and grow your sales.</p>
+                <p class="lead">Own a mobile, electronics, home appliance, jewellery or furniture showroom? Offer your customers easy weekly instalments through Vel Fin Corp Credit Vault and grow your sales.</p>
                 <ul class="steps">
                     <li><span class="num">1</span><span>Send us your showroom details using the form (it opens WhatsApp) or call us directly.</span></li>
                     <li><span class="num">2</span><span>Our team contacts you to complete verification and the required documents.</span></li>
@@ -165,23 +352,23 @@
             <form class="partner-form" onsubmit="submitPartnerEnquiry(event)">
                 <h3>Partner Enquiry Form</h3>
                 <div class="pf-group">
-                    <label>Showroom / Shop Name *</label>
+                    <label for="pf_shop">Showroom / Shop Name *</label>
                     <input type="text" id="pf_shop" placeholder="e.g., Sri Vinayaga Agencies" required>
                 </div>
                 <div class="pf-group">
-                    <label>Owner Name *</label>
+                    <label for="pf_owner">Owner Name *</label>
                     <input type="text" id="pf_owner" placeholder="Your full name" required>
                 </div>
                 <div class="pf-group">
-                    <label>Mobile Number *</label>
-                    <input type="text" id="pf_mobile" maxlength="10" placeholder="10 digit mobile number" oninput="this.value = this.value.replace(/\D/g, '').substring(0, 10)" required>
+                    <label for="pf_mobile">Mobile Number *</label>
+                    <input type="text" id="pf_mobile" maxlength="10" inputmode="numeric" placeholder="10 digit mobile number" oninput="this.value = this.value.replace(/\D/g, '').substring(0, 10)" required>
                 </div>
                 <div class="pf-group">
-                    <label>City / Location *</label>
+                    <label for="pf_city">City / Location *</label>
                     <input type="text" id="pf_city" placeholder="e.g., Dharmapuri" required>
                 </div>
                 <div class="pf-group">
-                    <label>Type of Business *</label>
+                    <label for="pf_type">Type of Business *</label>
                     <select id="pf_type" required>
                         <option value="">-Select-</option>
                         <option value="Mobile Phones">Mobile Phones</option>
@@ -196,28 +383,67 @@
             </form>
         </div>
     </section>
+    </main>
 
-    <!-- Footer -->
-    <footer>
-        <div class="footer-content">
-            <strong>VEL FIN CORP</strong>
-            <div class="footer-info-item"><i class="fas fa-file-invoice"></i> GSTIN: 33BIEPP8028C3ZF</div>
-            <div class="footer-info-item"><i class="fas fa-map-marker-alt"></i> Registered Office: 31/11, Jeeva Nagar, Pappireddipatti, Dharmapuri, Tamil Nadu - 636905</div>
-            <div class="footer-info-item"><i class="fas fa-phone-alt"></i> Helpline: +91 9486886293 | <i class="fas fa-envelope"></i> Email: support@velfincorp.com</div>
-        </div>
-        <div class="footer-info-item" style="margin-top:21px;">
-            <a href="privacy-policy.html" style="color:#C5A059;text-decoration:none;margin:0 10px;">Privacy Policy</a>|
-            <a href="terms-and-conditions.html" style="color:#C5A059;text-decoration:none;margin:0 10px;">Terms &amp; Conditions</a>|
-            <a href="refund-policy.html" style="color:#C5A059;text-decoration:none;margin:0 10px;">Refund Policy</a>|
-            <a href="shipping-policy.html" style="color:#C5A059;text-decoration:none;margin:0 10px;">Shipping Policy</a>|
-            <a href="contact-us.html" style="color:#C5A059;text-decoration:none;margin:0 10px;">Contact Us</a>
-        </div>
-        <div class="footer-bottom">
-            &copy; 2026 Vel Fin Corp. All Rights Reserved. | Corporate Finance Division
+    <!-- Footer: all policy pages live here -->
+    <footer class="site-footer">
+        <div class="wrap">
+            <div class="foot-grid">
+                <div class="foot-brand">
+                    <b>VEL FIN CORP</b>
+                    <small>Trust &bull; Finance &bull; Prosperity</small>
+                    <div><i class="fas fa-location-dot"></i>31/11, Jeeva Nagar, Pappireddipatti, Dharmapuri, Tamil Nadu - 636905</div>
+                    <div><i class="fas fa-file-invoice"></i>GSTIN: 33BIEPP8028C3ZF</div>
+                </div>
+                <div>
+                    <h4>Company</h4>
+                    <ul>
+                        <li><a href="about-us.html">About Us</a></li>
+                        <li><a href="contact-us.html">Contact Us</a></li>
+                        <li><a href="login.html">Secure Login</a></li>
+                        <li><a href="#partner">Become a Retailer Partner</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>Policies</h4>
+                    <ul>
+                        <li><a href="repayment-policy.html">Repayment Policy</a></li>
+                        <li><a href="refund-policy.html">Refund Policy</a></li>
+                        <li><a href="privacy-policy.html">Privacy Policy</a></li>
+                        <li><a href="terms-and-conditions.html">Terms &amp; Conditions</a></li>
+                        <li><a href="shipping-policy.html">Shipping Policy</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>Get in touch</h4>
+                    <ul>
+                        <li><i class="fas fa-phone-alt"></i><a href="tel:+919486886293">+91 9486886293</a></li>
+                        <li><i class="fab fa-whatsapp"></i><a href="https://wa.me/919486886293" target="_blank" rel="noopener">WhatsApp us</a></li>
+                        <li><i class="fas fa-envelope"></i><a href="mailto:support@velfincorp.com">support@velfincorp.com</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="foot-bottom">
+                <span>&copy; 2026 Vel Fin Corp. All rights reserved.</span>
+                <span>Corporate Finance Division</span>
+            </div>
         </div>
     </footer>
 
     <script>
+        // Weekly instalment bars (12 of 20 paid) - same rising-bar idea as the Vel Fin Corp logo
+        (function () {
+            var box = document.getElementById('bars');
+            if (!box) return;
+            for (var i = 0; i < 20; i++) {
+                var b = document.createElement('i');
+                b.style.setProperty('--h', (34 + i * 3) + 'px');
+                b.style.setProperty('--i', i);
+                if (i < 12) b.className = 'on';
+                box.appendChild(b);
+            }
+        })();
+
         const PARTNER_WHATSAPP_NUMBER = '919486886293';
 
         function submitPartnerEnquiry(event) {
