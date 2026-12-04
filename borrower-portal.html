@@ -70,7 +70,7 @@
         .upi-text { font-size: 12.5px; color: #475569; line-height: 1.8; }
         .copy-btn { background: var(--navy); color: #fff; border: none; padding: 3px 10px; border-radius: 4px; font-size: 11px; font-weight: 700; cursor: pointer; }
         @media (max-width: 560px) { body { padding: 10px; } .container { padding: 16px; } .loan-card { padding: 16px 14px; } .summary-card .value { font-size: 17px; } .header h2 { font-size: 16px; } }
-        @media print { .bars i, .bars i.on { animation: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .btn-logout, .action-actions, .btn-pay, .upi-alt { display: none !important; } body { padding: 0; } .container { box-shadow: none; } }
+        @media print { .bars i, .bars i.on { animation: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .btn-logout, .action-actions, .btn-pay, .upi-alt, .no-pdf { display: none !important; } body { padding: 0; } .container { box-shadow: none; } }
     </style>
 </head>
 <body>
@@ -223,7 +223,7 @@
                 const paytm = 'paytmmp://pay?' + q;
                 const late = s.delayDays > 0;
                 payBox = `
-                    <div class="payment-box ${late ? 'late' : ''}">
+                    <div class="payment-box no-pdf ${late ? 'late' : ''}">
                         <h4><i class="fas fa-shield-alt"></i> Next EMI</h4>
                         <p>Installment ${s.paidInst + 1} of ${s.tenure} &nbsp;|&nbsp; Due date: <strong>${formatIndianDate(s.dueDate)}</strong>
                            ${late ? `<br><span style="color:#C53030; font-weight:800;">${s.delayDays} day${s.delayDays === 1 ? '' : 's'} overdue</span>` : ''}
@@ -258,7 +258,7 @@
                 try {
                     const fc = window.VFC_COLLECTION.computeForeclosure(loan, s.paid, window.VFC_COLLECTION.todayISO(), loanPayments);
                     if (fc && fc.amount > 0.5 && fc.amount < s.remaining) {
-                        preCloseBox = `<div class="payment-box" style="background:#f8fafc;">
+                        preCloseBox = `<div class="payment-box no-pdf" style="background:#f8fafc;">
                             <h4><i class="fas fa-flag-checkered"></i> Pre-close this loan today</h4>
                             <p>Amount to pay to close the loan today: <strong>${rupees(fc.amount)}</strong>
                             ${fc.lateDue > 0 ? `<br>Late fee due (extra): <strong style="color:#C53030;">${rupees(fc.lateDue)}</strong>` : ''}
@@ -387,6 +387,7 @@
                     });
                 }
 
+                window.__portal = { loans, payments, names, ids, multiNames, photoOwner, mobile: loggedInUser };
                 portalContent.innerHTML = html;
                 window.vfcHydratePhotos(portalContent);      // makes the photo PDF-safe in the background
                 renderQRCodes();
@@ -421,22 +422,76 @@
             window.location.replace('login.html');
         }
 
+        // A plain, fixed-width statement (tables only) so the PDF looks the same on every phone and computer.
+        function buildStatementHtml(d) {
+            const th = 'background:#0F1D36; color:#fff; font-size:10.5px; padding:5px 6px; text-align:left;';
+            let h = `<div style="font-family:Arial,Helvetica,sans-serif; color:#1a202c; font-size:12px;">
+                <table style="width:100%; border:0; border-bottom:3px solid #C5A059; margin-bottom:12px;"><tr>
+                    <td style="border:0; width:62px; padding:0 0 10px 0;"><img src="velfincorp-logo.jpeg" alt="" style="width:54px; height:54px; border-radius:27px; border:2px solid #C5A059;"></td>
+                    <td style="border:0; padding:0 0 10px 6px;">
+                        <div style="font-size:21px; font-weight:bold; color:#0F1D36;">VEL FIN CORP</div>
+                        <div style="font-size:11px; color:#64748b;">Account Statement &nbsp;|&nbsp; Generated on ${formatIndianDate(new Date())}</div>
+                    </td>
+                    <td style="border:0; text-align:right; padding:0 0 10px 0;">${window.vfcPhotoTag(d.photoOwner ? d.photoOwner.customer_photo : '', 64, 80)}</td>
+                </tr></table>
+                <table style="width:100%; border:0; margin-bottom:6px;">
+                    <tr><td style="border:0; padding:2px 0; width:110px; color:#64748b;">Customer name</td><td style="border:0; padding:2px 0; font-weight:bold;">${esc(d.names.join(' / '))}</td></tr>
+                    <tr><td style="border:0; padding:2px 0; color:#64748b;">Borrower ID</td><td style="border:0; padding:2px 0; font-weight:bold;">${esc(d.ids.join(', ') || '-')}</td></tr>
+                    <tr><td style="border:0; padding:2px 0; color:#64748b;">Mobile</td><td style="border:0; padding:2px 0; font-weight:bold;">${esc(d.mobile)}</td></tr>
+                </table>`;
+            if (!d.loans.length) h += '<p>No loans on this account.</p>';
+            d.loans.forEach(loan => {
+                const lp = d.payments.filter(p => paymentBelongsToLoan(p, loan));
+                const s = summarizeLoan(loan, lp);
+                const sorted = lp.slice().sort((a, b) => parseFlexibleDate(a.payment_date || a.$createdAt) - parseFlexibleDate(b.payment_date || b.$createdAt));
+                const isPersonalP = String(loan.loan_category || '').trim() === 'Personal' || String(loan.loan_id || '').toUpperCase().startsWith('VPL');
+                const product = isPersonalP ? 'Personal Loan' : [loan.loan_category, loan.product_name].filter(Boolean).join(' - ');
+                const typeText = (loan.loan_type || 'Weekly') + ' | ' + (loan.tenure || (s.tenure + ' installments'));
+                const cell = (k, v, col) => `<td style="border:1px solid #cbd5e1; padding:6px 8px; width:25%; vertical-align:top; background:#F4F7FB;"><div style="font-size:10px; color:#64748b;">${k}</div><div style="font-size:14px; font-weight:bold; color:${col || '#0F1D36'};">${v}</div></td>`;
+                let rows = '';
+                if (sorted.length) {
+                    sorted.forEach((p, i) => {
+                        const late = p.delayed_details && p.delayed_details !== 'On Time';
+                        const pen = parseFloat(p.penalty_paid || 0) || 0;
+                        rows += `<tr>
+                            <td style="border:1px solid #cbd5e1; padding:4px 6px;">${esc(p.paid_installment || (i + 1))}</td>
+                            <td style="border:1px solid #cbd5e1; padding:4px 6px;">${esc(p.payment_id || '-')}</td>
+                            <td style="border:1px solid #cbd5e1; padding:4px 6px;">${formatIndianDate(p.payment_date || p.$createdAt)}</td>
+                            <td style="border:1px solid #cbd5e1; padding:4px 6px; font-weight:bold;">${rupees(p.amount_paid)}</td>
+                            <td style="border:1px solid #cbd5e1; padding:4px 6px;">${pen > 0 ? rupees(pen) : '-'}</td>
+                            <td style="border:1px solid #cbd5e1; padding:4px 6px;">${esc(p.payment_mode || '-')}</td>
+                            <td style="border:1px solid #cbd5e1; padding:4px 6px; color:${late ? '#C53030' : '#2F855A'};">${esc(p.delayed_details || 'On Time')}</td>
+                        </tr>`;
+                    });
+                } else {
+                    rows = '<tr><td colspan="7" style="border:1px solid #cbd5e1; padding:6px; color:#64748b;">No payments recorded yet.</td></tr>';
+                }
+                h += `<div style="margin-top:14px; page-break-inside:avoid;">
+                    <div style="font-size:15px; font-weight:bold; color:#0F1D36;">Loan ${esc(loan.loan_id || '-')}</div>
+                    <div style="font-size:11px; color:#64748b; margin:2px 0 8px;">${esc(product || 'Loan')} &nbsp;|&nbsp; ${esc(typeText)} &nbsp;|&nbsp; Started on ${formatIndianDate(loan.loan_date || loan.$createdAt)}${d.multiNames ? ' &nbsp;|&nbsp; ' + esc(loan.borrower_name) : ''}</div>
+                    <table style="width:100%; border-collapse:collapse; table-layout:fixed;"><tr>
+                        ${cell('Total Payable', rupees(s.total))}${cell('EMI', rupees(s.emi), '#2F855A')}${cell('Paid So Far', rupees(s.paid), '#2F855A')}${cell('Balance', rupees(s.remaining), '#C53030')}
+                    </tr></table>
+                    <div style="font-size:11px; margin:6px 0 8px;">Installments paid: <b>${s.paidInst} of ${s.tenure}</b>${s.lateFeePaid > 0 ? ' &nbsp;|&nbsp; Late fee paid: <b>' + rupees(s.lateFeePaid) + '</b>' : ''}${loan.status === 'ACTIVE' && s.lateDue > 0 ? ' &nbsp;|&nbsp; Late fee due: <b style="color:#C53030;">' + rupees(s.lateDue) + '</b>' : ''}</div>
+                    <table style="width:100%; border-collapse:collapse; table-layout:auto;">
+                        <thead><tr><th style="${th}">Inst #</th><th style="${th}">Receipt ID</th><th style="${th}">Date</th><th style="${th}">Amount</th><th style="${th}">Late Fee</th><th style="${th}">Mode</th><th style="${th}">Status</th></tr></thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>`;
+            });
+            h += `<div style="margin-top:22px; padding-top:8px; border-top:1px solid #cbd5e1; font-size:10px; color:#64748b; line-height:1.6;">
+                Vel Fin Corp, 31/11, Jeeva Nagar, Pappireddipatti, Dharmapuri, Tamil Nadu - 636905 &nbsp;|&nbsp; GSTIN 33BIEPP8028C3ZF &nbsp;|&nbsp; support@velfincorp.com<br>
+                This is a computer generated statement and does not need a signature.</div></div>`;
+            return h;
+        }
+
         async function downloadPDF() {
-            const element = document.getElementById('printableArea');
-            await window.vfcHydratePhotos(element);
+            const d = window.__portal;
+            if (!d) { alert('Your account is still loading. Please try again in a moment.'); return; }
             const actions = document.getElementById('actionButtons');
             actions.style.display = 'none';
-
-            const opt = {
-                margin: 10,
-                filename: 'Vel_Fin_Corp_Account_Statement.pdf',
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2 },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            };
-
             try {
-                await window.vfcPdf(element, { filename: opt.filename, orientation: 'portrait' });
+                await window.vfcPdf(buildStatementHtml(d), { filename: 'Vel_Fin_Corp_Account_Statement.pdf', orientation: 'portrait' });
             } catch (err) {
                 console.error("PDF Generation Error:", err);
                 alert("PDF Generation failed. Please try using the Print button.");
