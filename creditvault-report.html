@@ -485,6 +485,7 @@
                     <tr><td>Loan Started Date</td><td><strong>${formattedDate}</strong></td></tr>
                     <tr><td>Product Category</td><td>${loan.loan_category || '-'}</td></tr>
                     <tr><td>Product Name & Model</td><td><strong>${loan.product_name || '-'}</strong></td></tr>
+                    ${loan.phone_condition ? `<tr><td>Phone Condition</td><td><strong>${loan.phone_condition}</strong>${loan.battery_health ? ' &middot; Battery ' + loan.battery_health + '%' : ''}</td></tr>` : ''}
                     ${imeiRowsHtml}
                     <tr><td>Product Price</td><td>₹${productPriceNum.toLocaleString('en-IN')}</td></tr>
                     <tr><td>Down Payment</td><td>₹${downPaymentNum.toLocaleString('en-IN')}</td></tr>

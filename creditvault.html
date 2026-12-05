@@ -541,6 +541,21 @@
                     </div>
                 </div>
 
+                <div class="form-row hidden" id="conditionGroup">
+                    <div class="form-group">
+                        <label>Phone Condition *</label>
+                        <select id="Phone_Condition" onchange="handleConditionChange()">
+                            <option value="">-Select New / Refurbished-</option>
+                            <option value="New">New</option>
+                            <option value="Refurbished">Refurbished (Used)</option>
+                        </select>
+                    </div>
+                    <div class="form-group hidden" id="batteryGroup">
+                        <label>Battery Health % *</label>
+                        <input type="number" id="Battery_Health" min="1" max="100" step="1" inputmode="numeric" placeholder="e.g. 86">
+                    </div>
+                </div>
+
                 <div class="form-row hidden" id="imeiFieldsGroup">
                     <div class="form-group">
                         <label>IMEI Number 1 (15 Digits: 5-5-5) *</label>
@@ -685,7 +700,7 @@
 
         /* ================= QUOTATION DATA ================= */
         function getQuoteData() {
-            const productName = document.getElementById('Product_Name').value.trim() || 'Product';
+            const productName = fullProductName() || 'Product';
             const price = parseFloat(document.getElementById('Product_Price').value) || 0;
             const downPayment = parseFloat(document.getElementById('Down_Payment').value) || 0;
 
@@ -912,7 +927,7 @@
         }
 
         function safeFileName() {
-            const n = (document.getElementById('Product_Name').value.trim() || 'Quotation')
+            const n = (fullProductName() || 'Quotation')
                 .replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
             return 'VelFinCorp_EMI_' + (n || 'Quotation') + '.png';
         }
@@ -1319,14 +1334,44 @@
             const imei1Input = document.getElementById('IMEI_1');
 
             if (category === "Mobile Phone") {
-                imeiGroup.classList.remove('hidden');
-                imei1Input.setAttribute('required', 'true');
+                document.getElementById('conditionGroup').classList.remove('hidden');
+                handleConditionChange();            // IMEI / battery fields appear only after New or Refurbished is chosen
             } else {
+                document.getElementById('conditionGroup').classList.add('hidden');
+                document.getElementById('Phone_Condition').value = '';
+                document.getElementById('batteryGroup').classList.add('hidden');
+                document.getElementById('Battery_Health').value = '';
                 imeiGroup.classList.add('hidden');
                 imei1Input.removeAttribute('required');
                 imei1Input.value = '';
                 document.getElementById('IMEI_2').value = '';
             }
+        }
+
+        /* New / Refurbished: IMEI fields (and Battery Health for Refurbished) are shown after the choice */
+        function handleConditionChange() {
+            const cond = document.getElementById('Phone_Condition').value;
+            const imeiGroup = document.getElementById('imeiFieldsGroup');
+            const imei1Input = document.getElementById('IMEI_1');
+            const batGroup = document.getElementById('batteryGroup');
+            const bat = document.getElementById('Battery_Health');
+            if (cond) { imeiGroup.classList.remove('hidden'); imei1Input.setAttribute('required', 'true'); }
+            else { imeiGroup.classList.add('hidden'); imei1Input.removeAttribute('required'); }
+            if (cond === 'Refurbished') { batGroup.classList.remove('hidden'); bat.setAttribute('required', 'true'); }
+            else { batGroup.classList.add('hidden'); bat.removeAttribute('required'); bat.value = ''; }
+        }
+
+        /* Product name as saved / quoted / sent on WhatsApp:  "Vivo Y29 - New"  or  "Vivo Y29 - Refurbished, Battery 86%" */
+        function fullProductName() {
+            const base = document.getElementById('Product_Name').value.trim();
+            if (!base || document.getElementById('Product_Category').value !== 'Mobile Phone') return base;
+            const cond = document.getElementById('Phone_Condition').value;
+            if (cond === 'New') return base + ' - New';
+            if (cond === 'Refurbished') {
+                const b = parseInt(document.getElementById('Battery_Health').value, 10);
+                return base + ' - Refurbished' + (b > 0 ? ', Battery ' + b + '%' : '');
+            }
+            return base;
         }
 
         function handlePriceInput() {
@@ -1435,7 +1480,9 @@
             const retailerCode = document.getElementById('Retailer_Code').value || "";
             const loanDate = document.getElementById('Loan_Date').value || document.getElementById('Loan_Date_Display').value;
             const productCategory = document.getElementById('Product_Category').value;
-            const productName = document.getElementById('Product_Name').value.trim();
+            const phoneCondition = document.getElementById('Phone_Condition').value;
+            const batteryHealth = parseInt(document.getElementById('Battery_Health').value, 10) || 0;
+            const productName = fullProductName();
             const imei1Raw = document.getElementById('IMEI_1').value.replace(/\D/g, '');
             const imei2Raw = document.getElementById('IMEI_2').value.replace(/\D/g, '');
             const imei1Formatted = document.getElementById('IMEI_1').value.trim();
@@ -1450,6 +1497,14 @@
                 return false;
             }
 
+            if (productCategory === 'Mobile Phone' && !phoneCondition) {
+                alert("Mobile New ஆ அல்லது Refurbished ஆ என்பதைத் தேர்ந்தெடுக்கவும்!");
+                return false;
+            }
+            if (productCategory === 'Mobile Phone' && phoneCondition === 'Refurbished' && (batteryHealth < 1 || batteryHealth > 100)) {
+                alert("Refurbished mobile-க்கு Battery Health % (1 முதல் 100 வரை) உள்ளிடவும்!");
+                return false;
+            }
             if (productCategory === 'Mobile Phone' && imei1Raw.length !== 15) {
                 alert("IMEI Number 1 சரியாக 15 இலக்கங்கள் இருக்க வேண்டும்!");
                 return false;
@@ -1523,13 +1578,22 @@
                     loan_type: "Weekly",
                     status: loanStatus
                 };
+                if (productCategory === 'Mobile Phone') {
+                    loanPayload.phone_condition = phoneCondition;                                   // New | Refurbished
+                    if (phoneCondition === 'Refurbished') loanPayload.battery_health = String(batteryHealth);
+                }
 
-                const createdLoan = await window.appwriteDatabases.createDocument(
-                    VFC_DB.DB_ID,
-                    VFC_DB.LOANS_ID,
-                    window.AppwriteID.unique(),
-                    loanPayload
-                );
+                let createdLoan;
+                try {
+                    createdLoan = await window.appwriteDatabases.createDocument(VFC_DB.DB_ID, VFC_DB.LOANS_ID, window.AppwriteID.unique(), loanPayload);
+                } catch (e1) {
+                    // the two new columns are not created in Appwrite yet -> save without them (the condition is still inside the product name)
+                    if (/attribute|unknown|invalid document structure/i.test(String((e1 && e1.message) || e1)) && ('phone_condition' in loanPayload)) {
+                        delete loanPayload.phone_condition; delete loanPayload.battery_health;
+                        createdLoan = await window.appwriteDatabases.createDocument(VFC_DB.DB_ID, VFC_DB.LOANS_ID, window.AppwriteID.unique(), loanPayload);
+                        if (window.vfcToast) window.vfcToast('Saved. Add the columns phone_condition and battery_health in Appwrite to store them separately.', 'ok', 8000);
+                    } else { throw e1; }
+                }
                 allLoans.push(createdLoan);
 
                 let cleanMobile = String(borrowerPhone).replace(/\D/g, "");
@@ -1602,6 +1666,8 @@
                 document.getElementById('calcSummaryBox').style.display = 'none';
                 document.getElementById('dpMsg').className = 'dp-msg';
                 document.getElementById('imeiFieldsGroup').classList.add('hidden');
+                document.getElementById('conditionGroup').classList.add('hidden');
+                document.getElementById('batteryGroup').classList.add('hidden');
                 setTodayDateDDMMYYYY();
                 applyRetailerAutoLockIfApplicable();
                 populateBorrowersDropdown();
