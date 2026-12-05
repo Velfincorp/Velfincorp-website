@@ -113,6 +113,21 @@
         }
         function normText(v) { return String(v || '').trim().toLowerCase(); }
 
+        /* "Reference paise": the QR amount of a loan = due amount + Rs 0.01..0.10 (1..10), so a payment can be told apart from another loan's.
+           Same loan id -> same paise. KEEP IDENTICAL with logic.marker() in the phone-lock function (crc32 of the loan id, mod 10, + 1). */
+        function vfcMark(loanId) {
+            const id = String(loanId || '').trim();
+            if (!id) return 0;
+            const bytes = new TextEncoder().encode(id);
+            let crc = -1;
+            for (let i = 0; i < bytes.length; i++) {
+                crc ^= bytes[i];
+                for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+            }
+            return 1 + (((crc ^ -1) >>> 0) % 10);
+        }
+
+
         function parseFlexibleDate(dateInput) {
             if (!dateInput) return new Date();
             if (dateInput instanceof Date) return new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
@@ -216,7 +231,9 @@
             let payBox = '';
             if (s.state === 'ACTIVE' && loan.status === 'ACTIVE' && s.remaining > 0 && s.payNow > 0) {
                 const note = encodeURIComponent('EMI ' + loan.loan_id);
-                const q = `pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(PAYEE_NAME)}&am=${s.payNow.toFixed(2)}&cu=INR&tn=${note}`;
+                const mark = vfcMark(loan.loan_id);
+                const payAmt = (Math.round(s.payNow * 100) + mark) / 100;       // due + reference paise (0.01 - 0.10)
+                const q = `pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(PAYEE_NAME)}&am=${payAmt.toFixed(2)}&cu=INR&tn=${note}`;
                 const url = 'upi://pay?' + q;
                 const gpay = 'tez://upi/pay?' + q;
                 const phonepe = 'phonepe://pay?' + q;
@@ -230,7 +247,8 @@
                            ${late && s.missed > 0 ? `<br>Missed installments: <strong>${s.missed}</strong> &nbsp;|&nbsp; Overdue amount: <strong>${rupees(s.shortfall)}</strong> &nbsp;|&nbsp; Late fee: <strong style="color:#C53030;">${rupees(s.lateDue)}</strong>
                            <br><span style="font-size:12px; color:#64748b;">The amount below includes the late fee.</span>` : ''}
                            ${!late && s.lateDue > 0 ? `<br>Late fee due: <strong style="color:#C53030;">${rupees(s.lateDue)}</strong> <span style="font-size:12px; color:#64748b;">(included in the amount below)</span>` : ''}</p>
-                        <a href="${esc(url)}" class="btn-pay"><i class="fas fa-rupee-sign"></i> Pay ${rupees(s.payNow)} via UPI</a>
+                        <a href="${esc(url)}" class="btn-pay"><i class="fas fa-rupee-sign"></i> Pay ${rupees(payAmt)} via UPI</a>
+                        <p style="font-size:12px; color:#64748b; margin:6px 0 0;">The amount includes ₹0.${String(mark).padStart(2, '0')} as a payment reference. Please pay exactly this amount.</p>
                         <div class="upi-alt">
                             <div class="app-row">
                                 <a href="${esc(gpay)}" class="app-btn">Google Pay</a>
@@ -240,7 +258,7 @@
                             <div class="qr-box" data-upi="${esc(url)}"></div>
                             <p class="upi-text">Using a computer? Scan this QR code with any UPI app on your phone.<br>
                                 Or pay manually: UPI ID <strong>${esc(UPI_ID)}</strong> <button type="button" class="copy-btn" onclick="copyUpiId()">Copy</button>
-                                &nbsp;|&nbsp; Amount <strong>${rupees(s.payNow)}</strong> &nbsp;|&nbsp; Note: <strong>EMI ${esc(loan.loan_id)}</strong></p>
+                                &nbsp;|&nbsp; Amount <strong>${rupees(payAmt)}</strong> &nbsp;|&nbsp; Note: <strong>EMI ${esc(loan.loan_id)}</strong></p>
                         </div>
                         <p style="font-size:12px;">After you pay, the payment appears below once Vel Fin Corp records it.</p>
                     </div>`;

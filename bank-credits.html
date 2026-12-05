@@ -86,6 +86,11 @@
         .tabs button { background: #fff; border: 1px solid #cbd5e1; padding: 8px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; margin-right: 6px; color: var(--navy); }
         .tabs button.on { background: var(--navy); color: #fff; }
         .muted { color: #64748b; font-size: 12px; }
+        .livebar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #fffbeb; border: 1px solid #f3e2b3; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; }
+        .livebar .muted { margin-left: 8px; }
+        .src { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #eef2ff; color: #3730a3; margin-right: 3px; }
+        .tm { color: #64748b; font-size: 11px; display: block; }
+        .rpt { background: #fffbeb; border: 1px solid #f59e0b; border-radius: 6px; padding: 6px 9px; margin-bottom: 8px; font-size: 12px; color: #92400e; }
 
     </style>
 </head>
@@ -121,13 +126,33 @@
             <h2>VEL FIN CORP</h2>
             <div class="subtitle">Bank Credits (UPI) - match the SBI statement with the loans</div>
 
-            <div class="dropzone">
-                <div><b>SBI statement file</b> (Excel .xls / .xlsx / CSV) - net banking &rarr; Account Statement &rarr; choose dates &rarr; Excel</div>
-                <div style="margin:12px 0;"><input type="file" id="stmtFile" accept=".xls,.xlsx,.csv,.txt" style="max-width:420px;" onchange="loadStatement(this.files[0])"></div>
-                <div class="muted">The file is read only inside your browser. Nothing from the statement is uploaded or stored; only the "Ignore" ticks stay in this browser.</div>
+            <div class="livebar">
+                <div>
+                    <b><i class="fas fa-bolt" style="color:var(--gold);"></i> Live credits</b>
+                    <span class="muted" id="liveInfo">loading...</span>
+                </div>
+                <div>
+                    <select id="liveDays" onchange="loadLive()" style="width:auto;padding:6px 8px;font-size:12px;">
+                        <option value="1">Last 1 day</option><option value="3">Last 3 days</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option>
+                    </select>
+                    <button class="btn-small" onclick="loadLive()"><i class="fas fa-sync"></i> Refresh</button>
+                </div>
             </div>
+
+            <div class="dropzone">
+                <div><b>BHIM SBI Pay Business report</b> (Transaction Reports &rarr; Day / Month &rarr; <b>Export to Excel</b>) &nbsp;or&nbsp; <b>SBI statement</b> (net banking Excel / CSV)</div>
+                <div style="margin:12px 0;"><input type="file" id="stmtFile" accept=".xls,.xlsx,.csv,.txt" style="max-width:420px;" onchange="loadStatement(this.files[0])"></div>
+                <div class="muted">BHIM report: its payments are saved on the server (admin only: UTR, amount, payer name, payer UPI id, time) so nothing is missed even if a notification did not reach the office phone. SBI statement: read only inside your browser, nothing uploaded.</div>
+            </div>
+            <details style="margin-top:12px;">
+                <summary class="muted" style="cursor:pointer;">Test: paste a "Payment Received" notification text</summary>
+                <div style="margin-top:8px;">
+                    <textarea id="pasteTxt" rows="2" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;box-sizing:border-box;" placeholder="Rs.8.00 received from NAME (9442907269@ptsbi) (UPI REF NO 633997805784)"></textarea>
+                    <button class="btn-small" style="margin-top:6px;" onclick="testPaste()">Send to server</button>
+                </div>
+            </details>
             <div id="msg" style="margin-top:14px;"></div>
-            <div id="result" style="display:none;">
+            <div id="result">
                 <div class="bc-sum" id="sum"></div>
                 <div class="tabs" style="margin-bottom:12px;">
                     <button id="tabTodo" class="on" onclick="setTab('todo')">To record</button>
@@ -207,26 +232,121 @@ function bcCleanName(v) {
     return String(v || '').toLowerCase().replace(/\b(mr|mrs|ms|miss|shri|smt|thiru|dr)\b\.?/g, ' ').replace(/[^a-z]/g, '');
 }
 /* how well does this loan fit this credit? */
-function bcScore(c, loan, extraPhones) {
+function bcScore(c, loan, extraPhones, dueNow) {
     let s = 0; const why = [];
     const phones = new Set([bcLast10(loan.phone_number)].concat((extraPhones || []).map(bcLast10)).filter(x => x.length === 10));
-    const pid = bcDigits(c.payerId);
-    if (pid.length === 10 && phones.has(pid)) { s += 5; why.push('mobile number matches'); }
+    const pid = bcDigits(c.payerId), pm = c.mobile || bcPayerMobile(c.payerId);
+    if ((pid.length === 10 && phones.has(pid)) || (pm && phones.has(pm))) { s += 5; why.push('mobile number matches'); }
     const bname = bcCleanName(loan.borrower_name), pname = bcCleanName(c.payerName), hid = bcCleanName(c.payerId);
     if (pname.length >= 4 && bname && (bname.startsWith(pname) || bname.includes(pname))) { s += 3; why.push('name matches'); }
     else if (hid.length >= 5 && bname && (bname.startsWith(hid) || hid.startsWith(bname.slice(0, Math.min(bname.length, 8))))) { s += 2; why.push('UPI id looks like the name'); }
     const emi = bcNum(loan.installment_amount);
-    if (emi > 0 && Math.abs(c.credit - emi) < 0.5) { s += 2; why.push('equals the EMI'); }
-    else if (emi > 0 && c.credit > emi && Math.abs(c.credit / emi - Math.round(c.credit / emi)) < 0.001 && c.credit / emi <= 10) { s += 1; why.push('multiple of the EMI'); }
+    const paise = bcPaise(c.credit), base = bcBase(c.credit);
+    if (paise) {
+        if (vfcMark(loan.loan_id) === paise) { s += 4; why.push('reference paise .' + String(paise).padStart(2, '0') + ' belongs to this loan'); }
+        else { s -= 3; why.push('reference paise .' + String(paise).padStart(2, '0') + ' belongs to another loan'); }
+    }
+    if (dueNow > 0 && Math.abs(base - dueNow) < 0.5 && Math.abs(dueNow - emi) >= 0.5) { s += 3; why.push('equals EMI + late fee due now'); }
+    else if (emi > 0 && Math.abs(base - emi) < 0.5) { s += 2; why.push('equals the EMI'); }
+    else if (emi > 0 && base > emi && Math.abs(base / emi - Math.round(base / emi)) < 0.001 && base / emi <= 10) { s += 1; why.push('multiple of the EMI'); }
     return { score: s, why };
 }
 function bcConfidence(s) { return s >= 6 ? 'High' : (s >= 4 ? 'Medium' : 'Low'); }
+/* "Reference paise": the QR amount of a loan = due amount + Rs 0.01..0.10 (1..10), so a payment can be told apart from another loan's.
+   Same loan id -> same paise. KEEP IDENTICAL with logic.marker() in the phone-lock function (crc32 of the loan id, mod 10, + 1). */
+function vfcMark(loanId) {
+    const id = String(loanId || '').trim();
+    if (!id) return 0;
+    const bytes = new TextEncoder().encode(id);
+    let crc = -1;
+    for (let i = 0; i < bytes.length; i++) {
+        crc ^= bytes[i];
+        for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+    }
+    return 1 + (((crc ^ -1) >>> 0) % 10);
+}
+/* a credit with reference paise (0.01 - 0.10) -> the amount without them (what is recorded in Payment Collection) */
+function bcBase(amount) {
+    const c = Math.round(Number(amount) * 100), p = c % 100;
+    return (p >= 1 && p <= 10) ? (c - p) / 100 : Number(amount);
+}
+function bcPaise(amount) {
+    const c = Math.round(Number(amount) * 100), p = c % 100;
+    return (p >= 1 && p <= 10) ? p : 0;
+}
+/* what this loan owes right now (EMI due / overdue + late fee) - the same rule as the borrower portal and the phone lock screen */
+function bcPayNow(loan, loanPays) {
+    try {
+        const VC = window.VFC_COLLECTION;
+        if (!VC || loan.status !== 'ACTIVE') return 0;
+        const emi = parseFloat(loan.installment_amount || 0);
+        if (!(emi > 0)) return 0;
+        let tenure = 10; const tm = String(loan.tenure || '').match(/\d+/); if (tm) tenure = parseInt(tm[0], 10);
+        const total = parseFloat(loan.loan_amount || 0);
+        const paid = (loanPays || []).reduce((s, p) => s + (parseFloat(p.amount_paid || p.paid_amount || p.amount || 0) || 0), 0);
+        const remaining = Math.max(0, total - paid);
+        const paidInst = Math.min(tenure, Math.floor((paid + 0.01) / emi));
+        if ((total > 0 && paid >= total) || paidInst >= tenure) return 0;
+        const isDaily = String(loan.loan_type || '').toLowerCase().includes('daily'), step = isDaily ? 1 : 7;
+        const start = VC.parseFlexibleDate(loan.loan_date || loan.$createdAt), today = VC.parseFlexibleDate(new Date());
+        const nextDue = new Date(start.getTime()); nextDue.setDate(nextDue.getDate() + (paidInst + 1) * step);
+        const delayDays = Math.round((today - nextDue) / 86400000);
+        const dueCount = Math.max(0, Math.min(tenure, Math.ceil(Math.round((today - start) / 86400000) / step) - 1));
+        const shortfall = Math.min(remaining, Math.max(0, dueCount * emi - paid));
+        const baseDue = (delayDays > 0 && shortfall > 0) ? shortfall : emi;
+        const late = VC.lateFeeStatus(loan, loanPays || [], today).outstanding || 0;
+        return Math.round((Math.min(baseDue, remaining) + late) * 100) / 100;
+    } catch (e) { return 0; }
+}
+/* 9442907269@ptsbi -> 9442907269 ; 919442769309@wahdfcbank -> 9442769309 ; 9597676087-2@nyes -> 9597676087 ; name@okaxis -> '' */
+function bcPayerMobile(id) {
+    const local = String(id || '').split('@')[0].trim();
+    const m = local.match(/^\+?(?:91)?([6-9]\d{9})(?:-\d{1,2})?$/);
+    if (m) return m[1];
+    const d = bcDigits(local);
+    return (d.length === 10 && /^[6-9]/.test(d)) ? d : '';
+}
+/* the UPI reference is 12 digits; Excel may have dropped the leading zeros */
+function bcUtr(v) {
+    const d = String(v == null ? '' : v).replace(/\D/g, '');
+    return (d.length >= 6 && d.length < 12) ? d.padStart(12, '0') : d;
+}
+/* BHIM SBI Pay Business report ("Export to Excel"): PAYER VPA / PAYER NAME / DATE OF TRANSACTION / AMOUNT / RRN ... */
+function bcIsBhim(rows) {
+    return rows.slice(0, 8).some(r => { const low = r.map(c => String(c || '').trim().toLowerCase()); return low.includes('payer vpa') && low.includes('rrn'); });
+}
+function bcParseBhim(rows) {
+    let h = -1;
+    for (let i = 0; i < rows.length; i++) {
+        const low = rows[i].map(c => String(c || '').trim().toLowerCase());
+        if (low.includes('payer vpa') && low.includes('rrn')) { h = i; break; }
+    }
+    if (h < 0) throw new Error('BHIM report-ல் "PAYER VPA / RRN" தலைப்பு வரி கிடைக்கவில்லை.');
+    const heads = rows[h].map(c => String(c || '').trim());
+    const low = heads.map(c => c.toLowerCase());
+    const ix = n => low.indexOf(n);
+    const iV = ix('payer vpa'), iM = ix('payer mobile number'), iN = ix('payer name'), iT = ix('date of transaction'), iA = ix('amount'), iR = ix('rrn');
+    const tx = [], objs = [];
+    for (let i = h + 1; i < rows.length; i++) {
+        const r = rows[i];
+        const utr = bcUtr(r[iR]), amt = bcNum(r[iA]);
+        const m = String(r[iT] || '').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)/);
+        if (utr.length !== 12 || amt <= 0 || !m) continue;
+        const vpa = String(r[iV] || '').trim();
+        tx.push({ date: m[1], time: m[2].length === 5 ? m[2] + ':00' : m[2], credit: amt, debit: 0, kind: 'upi', utr, desc: 'BHIM SBI Pay report',
+                  payerName: String(r[iN] || '').replace(/\s+/g, ' ').trim(), payerBank: (vpa.split('@')[1] || ''), payerId: vpa, remark: '', mobile: bcPayerMobile(vpa), src: ['report'] });
+        const o = {}; heads.forEach((k, j) => { if (k) o[k] = String(r[j] == null ? '' : r[j]); }); objs.push(o);
+    }
+    return { tx, objs };
+}
 
         if (sessionStorage.getItem('velfincorp_role') !== 'admin') { window.location.replace('dashboard.html'); }
         function handleLogout() { sessionStorage.clear(); localStorage.removeItem('velfincorp_logged_user'); window.location.replace('login.html'); }
         const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const inr = n => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
         let TX = [], LOANS = [], PAYS = [], BORS = [], TAB = 'todo';
+        let SRC = { live: [], bhim: [], stmt: [] }, DATA_READY = false;
+        const $ = id => document.getElementById(id);
 
         async function fetchAllDocs(dbId, collectionId) {
             // FAST: first page tells the total, the remaining pages are fetched all at the same time
@@ -271,26 +391,118 @@ function bcConfidence(s) { return s >= 6 ? 'High' : (s >= 4 ? 'Medium' : 'Low');
             return bcTextToRows(new TextDecoder('utf-8').decode(buf));
         }
 
+        /* loans + payments + borrowers (needed to match credits) */
+        async function loadData(force) {
+            if (DATA_READY && !force) return;
+            const [l, p, b] = await Promise.all([
+                fetchAllDocs(VFC_DB.DB_ID, VFC_DB.LOANS_ID),
+                fetchAllDocs(VFC_DB.DB_ID, VFC_DB.PAYMENTS_ID),
+                fetchAllDocs(VFC_DB.DB_ID, VFC_DB.BORROWERS_ID)
+            ]);
+            LOANS = (l.documents || []); PAYS = (p.documents || []); BORS = (b.documents || []);
+            DATA_READY = true;
+        }
+
+        /* the same payment seen by the phone, the BHIM report and the SBI statement is ONE row (same UTR) */
+        function rebuildTX() {
+            const map = new Map(), out = [];
+            const add = (t, label) => {
+                const k = t.utr || '';
+                if (k && map.has(k)) {
+                    const m = map.get(k);
+                    ['payerName', 'payerId', 'payerBank', 'mobile'].forEach(f => { if (!m[f] && t[f]) m[f] = t[f]; });
+                    if (t.time && (!m.time || label === 'report')) { m.time = t.time; m.date = t.date; }
+                    m.src = Array.from(new Set((m.src || []).concat(t.src && t.src.length ? t.src : [label])));
+                    return;
+                }
+                const c = Object.assign({}, t, { src: (t.src && t.src.length) ? t.src.slice() : [label] });
+                if (k) map.set(k, c);
+                out.push(c);
+            };
+            SRC.bhim.forEach(t => add(t, 'report'));
+            SRC.live.forEach(t => add(t, 'phone'));
+            SRC.stmt.forEach(t => add(t, 'statement'));
+            out.sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+            TX = out;
+        }
+
+        function liveToTx(c) {
+            const tm = String(c.time || c.first || '');
+            const utr = /^\d{12}$/.test(String(c.rrn || '')) ? c.rrn : '';
+            const names = { notif: 'phone', sms: 'sms', report: 'report' };
+            return { date: tm.slice(0, 10), time: (tm.length >= 19 && !tm.endsWith('00:00:00')) ? tm.slice(11, 19) : '', credit: parseFloat(c.amount) || 0, debit: 0, kind: 'upi',
+                     utr, key: utr ? '' : String(c.id || ''), desc: 'Live credit', payerName: c.name || '', payerBank: c.handle || '', payerId: c.vpa || '', remark: '',
+                     mobile: c.mobile || '', src: (c.src || []).map(x => names[x] || x) };
+        }
+
+        async function loadLive() {
+            const info = $('liveInfo');
+            info.textContent = 'loading...';
+            try {
+                const days = parseInt($('liveDays').value, 10) || 7;
+                const [r] = await Promise.all([window.vfcMdmCall({ action: 'credits', days }), loadData(false)]);
+                SRC.live = (r.credits || []).map(liveToTx).filter(t => t.credit > 0);
+                rebuildTX(); render();
+                if (r.ready === false) info.innerHTML = '<span style="color:#92400e;">Setting up the credits table on the server... ' + esc(r.message || '') + ' Press Refresh after a minute.</span>';
+                else {
+                    const n = SRC.live.length, last = n ? SRC.live[0] : null;
+                    info.textContent = n ? (n + ' received \u00b7 latest ' + inr(last.credit) + ' on ' + last.date.split('-').reverse().join('-') + (last.time ? ' ' + last.time.slice(0, 5) : '')) : 'No credits yet in this period. Pay a test amount, or import the BHIM report below.';
+                }
+            } catch (e) {
+                console.error(e);
+                info.innerHTML = '<span style="color:#991b1b;">Could not load live credits: ' + esc(e.message || e) + '</span>';
+            }
+        }
+
         async function loadStatement(file) {
             if (!file) return;
-            const msg = document.getElementById('msg');
-            msg.innerHTML = '<span class="muted"><i class="fas fa-spinner fa-spin"></i> Reading statement and loans...</span>';
+            const msg = $('msg');
+            msg.innerHTML = '<span class="muted"><i class="fas fa-spinner fa-spin"></i> Reading file and loans...</span>';
             try {
-                TX = bcParseRows(await readRows(file));
-                const [l, p, b] = await Promise.all([
-                    fetchAllDocs(VFC_DB.DB_ID, VFC_DB.LOANS_ID),
-                    fetchAllDocs(VFC_DB.DB_ID, VFC_DB.PAYMENTS_ID),
-                    fetchAllDocs(VFC_DB.DB_ID, VFC_DB.BORROWERS_ID)
-                ]);
-                LOANS = (l.documents || []); PAYS = (p.documents || []); BORS = (b.documents || []);
-                msg.innerHTML = '';
-                document.getElementById('result').style.display = 'block';
-                render();
+                const rows = await readRows(file);
+                if (bcIsBhim(rows)) {
+                    const p = bcParseBhim(rows);
+                    SRC.bhim = p.tx;
+                    await loadData(true);
+                    let n = { new: 0, merged: 0, dup: 0, bad: 0 }, note = '';
+                    try {
+                        for (let i = 0; i < p.objs.length; i += 800) {
+                            const r = await window.vfcMdmCall({ action: 'credits_import', rows: p.objs.slice(i, i + 800) });
+                            ['new', 'merged', 'dup', 'bad'].forEach(k => n[k] += (r[k] || 0));
+                        }
+                        note = ' Saved on the server: ' + n.new + ' new, ' + n.merged + ' updated, ' + n.dup + ' already there.';
+                    } catch (e) { note = ' (Could not save to the server: ' + esc(e.message || e) + ')'; }
+                    rebuildTX(); render();
+                    msg.innerHTML = '<div style="background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:10px 14px;border-radius:6px;">BHIM report read: ' + p.tx.length + ' payments.' + note + '</div>';
+                    loadLive();
+                } else {
+                    SRC.stmt = bcParseRows(rows);
+                    await loadData(true);
+                    rebuildTX(); render();
+                    msg.innerHTML = '';
+                }
             } catch (e) {
                 console.error(e);
                 msg.innerHTML = '<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:10px 14px;border-radius:6px;">' + esc(e.message || e) + '</div>';
             }
         }
+
+        async function testPaste() {
+            const txt = $('pasteTxt').value.trim(), msg = $('msg');
+            if (!txt) return;
+            try {
+                const r = await window.vfcMdmCall({ action: 'credit_paste', text: txt });
+                const c = r.credit;
+                msg.innerHTML = r.status === 'ignored'
+                    ? '<div style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:10px 14px;border-radius:6px;">This text is not a "money received" message, so it was ignored.</div>'
+                    : '<div style="background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:10px 14px;border-radius:6px;">Read: ' + inr(c.amount) + ' from ' + esc(c.name) + ' &middot; UTR ' + esc(c.rrn) + (c.mobile ? ' &middot; mobile ' + esc(c.mobile) : '') + ' &mdash; ' + (r.status === 'new' ? 'saved' : 'already saved') + '.</div>';
+                loadLive();
+            } catch (e) {
+                msg.innerHTML = '<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:10px 14px;border-radius:6px;">' + esc(e.message || e) + '</div>';
+            }
+        }
+
+        window.addEventListener('load', () => { loadLive(); });
 
         function analyse(t) {
             const utr = String(t.utr || '').toUpperCase();
@@ -303,14 +515,14 @@ function bcConfidence(s) { return s >= 6 ? 'High' : (s >= 4 ? 'Medium' : 'Low');
             };
             const alias = aliasMap()[String(t.payerId || '').toLowerCase().trim()];
             const cands = active.map(loan => {
-                const r = bcScore(t, loan, phonesOf(loan));
+                const r = bcScore(t, loan, phonesOf(loan), bcPayNow(loan, PAYS.filter(p => p.loan_id === loan.loan_id)));
                 if (alias && alias === loan.loan_id) { r.score += 5; r.why.unshift('you linked this payer to this loan before'); }
                 return { loan, ...r };
             }).filter(x => x.score >= 3).sort((a, b) => b.score - a.score).slice(0, 3);
             // the same amount on the same day already in Live_Payments for a candidate loan (entered by hand, no UTR)?
             // already entered BY HAND (no UTR)? same amount, entered with the same date or +-2 days, for any loan
             const dayMs = 86400000, tt = new Date(t.date + 'T00:00:00').getTime();
-            const hints = PAYS.filter(p => !p.utr && bcNum(p.amount_paid) === t.credit && p.payment_date &&
+            const hints = PAYS.filter(p => !p.utr && bcNum(p.amount_paid) === bcBase(t.credit) && p.payment_date &&
                 Math.abs(new Date(String(p.payment_date).slice(0, 10) + 'T00:00:00').getTime() - tt) <= 2 * dayMs).slice(0, 3);
             const maybe = hints.find(h => cands.some(c => c.loan.loan_id === h.loan_id && String(h.payment_date).slice(0, 10) === t.date));
             return { state: maybe ? 'maybe' : 'todo', cands, maybe, hints };
@@ -324,7 +536,7 @@ function bcConfidence(s) { return s >= 6 ? 'High' : (s >= 4 ? 'Medium' : 'Low');
             if (!t || q.length < 2) { box.innerHTML = ''; return; }
             const hits = LOANS.filter(l => l.status === 'ACTIVE' && ((l.borrower_name || '').toLowerCase().includes(q) || (l.phone_number || '').includes(q) || (l.loan_id || '').toLowerCase().includes(q))).slice(0, 5);
             box.innerHTML = hits.length ? hits.map(l => {
-                const url = 'payments.html?loan=' + encodeURIComponent(l.loan_id) + '&name=' + encodeURIComponent(l.borrower_name || '') + '&amount=' + t.credit + '&date=' + t.date + '&utr=' + encodeURIComponent(t.utr);
+                const url = 'payments.html?loan=' + encodeURIComponent(l.loan_id) + '&name=' + encodeURIComponent(l.borrower_name || '') + '&amount=' + bcBase(t.credit) + '&date=' + t.date + '&utr=' + encodeURIComponent(t.utr);
                 return '<div class="cand"><b>' + esc(l.borrower_name) + '</b> <span class="muted">' + esc(l.loan_id) + ' &middot; EMI ' + inr(bcNum(l.installment_amount)) + '</span><br><a class="btn-rec" href="' + url + '" target="_blank" onclick="rememberPayer(\'' + esc(t.payerId).replace(/'/g, '') + '\', \'' + esc(l.loan_id).replace(/'/g, '') + '\')">Record payment &rarr;</a></div>';
             }).join('') : '<span class="muted">No active loan found.</span>';
         }
@@ -357,17 +569,19 @@ function bcConfidence(s) { return s >= 6 ? 'High' : (s >= 4 ? 'Medium' : 'Low');
                 if (TAB === 'done') mid = '<span class="pill ok">Recorded</span> ' + esc(r.a.hit.payment_id || '') + '<br><span class="muted">' + esc(r.a.hit.loan_id || '') + ' &middot; ' + esc(r.a.hit.borrower_name || '') + '</span>';
                 else if (t.kind !== 'upi') mid = '<span class="muted">' + esc(t.desc) + '</span><br><span class="muted">Not a customer UPI payment - record it by hand in Payment Collection if it is an EMI.</span>';
                 else {
+                    const again = TX.filter(x => x !== t && x.kind === 'upi' && x.payerId && x.payerId === t.payerId && x.credit === t.credit && x.date === t.date).length;
+                    if (again) mid += '<div class="rpt">The same payer paid this same amount ' + (again + 1) + ' times today. Record only the ones that are really separate EMIs.</div>';
                     if (r.a.hints && r.a.hints.length) mid += '<div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:6px;padding:6px 9px;margin-bottom:8px;font-size:12px;color:#92400e;"><b>' + (r.a.state === 'maybe' ? 'Probably already entered by hand' : 'Check - same amount already entered by hand') + '</b><br>' +
                         r.a.hints.map(h => esc(h.payment_id || '') + ' &middot; ' + esc(h.loan_id || '') + ' &middot; ' + esc(h.borrower_name || '') + ' &middot; ' + esc(String(h.payment_date).slice(0, 10).split('-').reverse().join('-'))).join('<br>') + '</div>';
                     mid += r.a.cands.length ? r.a.cands.map(c => {
-                        const q = 'payments.html?loan=' + encodeURIComponent(c.loan.loan_id) + '&name=' + encodeURIComponent(c.loan.borrower_name || '') + '&amount=' + t.credit + '&date=' + t.date + '&utr=' + encodeURIComponent(t.utr);
+                        const q = 'payments.html?loan=' + encodeURIComponent(c.loan.loan_id) + '&name=' + encodeURIComponent(c.loan.borrower_name || '') + '&amount=' + bcBase(t.credit) + '&date=' + t.date + '&utr=' + encodeURIComponent(t.utr);
                         const cls = c.score >= 6 ? 'hi' : (c.score >= 4 ? 'md' : 'lo');
                         return '<div class="cand"><b>' + esc(c.loan.borrower_name) + '</b> <span class="muted">' + esc(c.loan.loan_id) + '</span> <span class="pill ' + cls + '">' + bcConfidence(c.score) + '</span><small>' + esc(c.why.join(', ')) + '</small><a class="btn-rec" href="' + q + '" target="_blank" onclick="rememberPayer(\'' + esc(t.payerId).replace(/'/g, '') + '\', \'' + esc(c.loan.loan_id).replace(/'/g, '') + '\')">Record payment &rarr;</a></div>';
                     }).join('') : '<span class="muted">No loan matches automatically (for example the customer paid from someone else\'s account).</span>';
                     mid += '<div style="margin-top:6px;"><input type="text" class="msearch" data-k="' + esc(k) + '" placeholder="Search loan: name / phone / loan ID..." oninput="manualSearch(this)" style="font-size:12px;padding:6px 8px;max-width:260px;"><div class="mres"></div></div>';
                 }
                 const act = (TAB === 'done') ? '' : '<button class="btn-small" onclick="toggleIgnore(\'' + esc(k).replace(/'/g, '') + '\')">' + (ign.has(k) ? 'Un-ignore' : 'Ignore') + '</button>';
-                return '<tr class="' + (TAB === 'done' ? 'done' : '') + '"><td>' + esc(t.date.split('-').reverse().join('-')) + '</td><td><b>' + inr(t.credit) + '</b></td><td>' + who + '</td><td style="font-family:monospace;font-size:12px;">' + esc(t.utr || t.key || '') + '</td><td>' + mid + '</td><td>' + act + '</td></tr>';
+                return '<tr class="' + (TAB === 'done' ? 'done' : '') + '"><td>' + esc(t.date.split('-').reverse().join('-')) + (t.time ? '<span class="tm">' + esc(t.time) + '</span>' : '') + '</td><td><b>' + inr(t.credit) + '</b></td><td>' + who + '</td><td style="font-family:monospace;font-size:12px;">' + esc(t.utr || t.key || '') + '<br>' + (t.src || []).map(x => '<span class="src">' + esc(x) + '</span>').join('') + '</td><td>' + mid + '</td><td>' + act + '</td></tr>';
             }).join('');
         }
     </script>
