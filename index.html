@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>Vel Fin Corp - Trust, Finance & Prosperity</title>
-    <meta name="description" content="Vel Fin Corp, Pappireddipatti, Dharmapuri. Product financing and personal loans repaid in small weekly or daily instalments.">
+    <meta name="description" content="Vel Fin Corp. Product financing (Credit Vault) and personal loans repaid in small weekly or daily instalments, with clear terms and your own online portal.">
     <link rel="icon" type="image/jpeg" href="velfincorp-logo.jpeg">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -101,28 +101,49 @@
         .sec-head h2 { font-size: clamp(26px, 2.8vw, 34px); }
         .sec-head p { color: var(--muted); font-size: 17px; margin: var(--f2) 0 0; }
 
-        /* ---------- Take home tiles ---------- */
-        .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--f3); }
-        .tile { text-align: center; }
-        .tile-pic { aspect-ratio: 1 / 1; border-radius: 21px; background: var(--mist); display: grid; place-items: center; margin-bottom: var(--f2); border: 1px solid #E2E8F0; }
-        .tile-pic svg { width: 62%; height: 62%; }
-        .tile b { color: var(--navy); font-size: 15px; }
+
+
+        /* ---------- Hero photo (appears only when images/hero-family.jpg is uploaded) ---------- */
+        .hero { position: relative; overflow: hidden; }
+        .hero .wrap { position: relative; z-index: 1; }
+        .hero-photo { position: absolute; top: 0; right: 0; bottom: 0; width: 58%; background: url("images/hero-family.jpg") 25% center / cover no-repeat;
+            -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 55%); mask-image: linear-gradient(to right, transparent 0%, #000 55%); opacity: .55; }
+
+        /* ---------- Product categories ---------- */
+        .cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--f3); }
+        .cat h3 { font-size: 20px; margin: 18px 0 6px; }
+        .cat p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+        .cat-pic { position: relative; aspect-ratio: 4 / 3.3; border-radius: 18px; overflow: hidden; border: 1px solid #E2E8F0; display: grid; place-items: center; }
+        .cat-pic svg { width: 100%; height: 100%; display: block; }
+        .cat-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .cat-mobile { background: radial-gradient(120% 90% at 50% 0%, #FFF8E6, #EEF2F8); }
+        .cat-appliance { background: radial-gradient(120% 90% at 50% 0%, #F2F6FC, #E3EAF4); }
+        .cat-jewellery { background: radial-gradient(120% 90% at 50% 0%, #FFF4D9, #F4EBD6); }
+        .cat-furniture { background: radial-gradient(120% 90% at 50% 0%, #F1F5FB, #E6ECF5); }
+
+        /* ---------- FAQ ---------- */
+        .faq { background: var(--mist); }
+        .faq-inner { display: grid; grid-template-columns: 1fr var(--phi); gap: var(--f5); align-items: start; }
+        .faq-side h2 { font-size: clamp(26px, 2.8vw, 34px); }
+        .faq-side p { color: var(--muted); font-size: 17px; margin: var(--f2) 0 var(--f3); max-width: 24em; }
+        .faq-item { background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; margin-bottom: 12px; }
+        .faq-item summary { cursor: pointer; list-style: none; padding: 18px 56px 18px 22px; font-weight: 800; color: var(--navy); font-size: 16px; line-height: 1.45; position: relative; }
+        .faq-item summary::-webkit-details-marker { display: none; }
+        .faq-item summary::after { content: "+"; position: absolute; right: 22px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; background: var(--gold-soft); color: #8A6A1F; display: grid; place-items: center; font-size: 18px; font-weight: 700; line-height: 1; }
+        .faq-item[open] summary::after { content: "\2212"; background: var(--gold); color: var(--navy); }
+        .faq-item[open] summary { padding-bottom: 8px; }
+        .faq-item p { margin: 0; padding: 0 22px 20px; color: var(--muted); font-size: 15px; line-height: 1.75; }
+        .faq-item summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 12px; }
 
         /* ---------- Offer ---------- */
-        .offer-grid { display: grid; grid-template-columns: var(--phi) 1fr 1fr; gap: var(--f3); align-items: stretch; }
-        .offer { background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; padding: var(--f4) var(--f3) var(--f3); display: flex; flex-direction: column; }
-        .offer .ic { width: 52px; height: 52px; border-radius: 12px; background: var(--gold-soft); color: #8A6A1F; display: grid; place-items: center; font-size: 22px; margin-bottom: 20px; }
+        .offer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--f3); align-items: stretch; }
+        .offer { background: #fff; border: 1px solid #E2E8F0; border-top: 4px solid var(--gold); border-radius: 14px; box-shadow: 0 10px 28px rgba(15,29,54,.06); padding: var(--f4) var(--f3) var(--f3); display: flex; flex-direction: column; }
+        .offer .ic { width: 52px; height: 52px; border-radius: 12px; background: var(--navy); color: var(--gold); display: grid; place-items: center; font-size: 22px; margin-bottom: 20px; }
         .offer h3 { font-size: 22px; margin-bottom: 10px; }
         .offer p { color: var(--muted); font-size: 15px; margin: 0 0 18px; }
         .offer ul { list-style: none; padding: 0; margin: auto 0 0; font-size: 14px; font-weight: 600; }
         .offer li { padding: 7px 0 7px 26px; position: relative; border-top: 1px solid rgba(100,116,139,.18); }
         .offer li::before { content: "\f00c"; font-family: "Font Awesome 6 Free"; font-weight: 900; position: absolute; left: 0; top: 7px; color: var(--green); font-size: 12px; }
-        .offer.lead-offer { background: var(--navy); border-color: var(--navy); color: #E2E8F0; }
-        .offer.lead-offer h3 { color: #fff; }
-        .offer.lead-offer p { color: #CBD5E1; }
-        .offer.lead-offer .ic { background: var(--gold); color: var(--navy); }
-        .offer.lead-offer li { border-top-color: rgba(255,255,255,.14); }
-        .offer.lead-offer li::before { color: var(--gold); }
 
         /* ---------- Steps ---------- */
         .how { background: var(--mist); }
@@ -185,7 +206,9 @@
             .trust .wrap { grid-template-columns: 1fr 1fr; }
             .trust-item:nth-child(3) { border-left: 0; padding-left: 0; }
             .how-grid { grid-template-columns: 1fr 1fr; row-gap: 36px; }
-            .tiles { grid-template-columns: repeat(3, 1fr); }
+            .cats { grid-template-columns: repeat(2, 1fr); }
+            .faq-inner { grid-template-columns: 1fr; gap: var(--f4); }
+            .hero-photo { display: none; }
             .how-grid::before { display: none; }
             .foot-grid { grid-template-columns: 1fr 1fr; }
         }
@@ -200,7 +223,11 @@
             .trust-item { border-left: 0; padding: 16px 0; border-top: 1px solid #E5E9F0; }
             .trust-item:first-child { border-top: 0; }
             .how-grid { grid-template-columns: 1fr; }
-            .tiles { grid-template-columns: repeat(2, 1fr); gap: var(--f2); }
+            .cats { gap: var(--f3) var(--f2); }
+            .cat h3 { font-size: 17px; margin-top: 12px; }
+            .cat p { font-size: 13px; }
+            .faq-item summary { padding: 16px 52px 16px 18px; font-size: 15px; }
+            .faq-item p { padding: 0 18px 18px; }
             .foot-grid { grid-template-columns: 1fr; }
             .partner-form { padding: 24px 20px; }
             .btn { width: 100%; justify-content: center; }
@@ -233,18 +260,19 @@
     <main>
     <!-- Hero -->
     <section class="hero">
+        <div class="hero-photo" aria-hidden="true"></div>
         <div class="wrap">
             <div>
                 <h1>Get what your family needs. Pay a little every week.</h1>
-                <p class="lead">Vel Fin Corp offers product financing and personal loans from Pappireddipatti, Dharmapuri, with clear terms and small weekly or daily instalments.</p>
+                <p class="lead">Product financing and personal loans with clear terms, simple paperwork and small weekly or daily instalments.</p>
                 <div class="btn-row">
                     <a href="login.html" class="btn btn-gold"><i class="fas fa-mobile-screen-button"></i> Pay your EMI</a>
                     <a href="#partner" class="btn btn-line"><i class="fas fa-store"></i> Become a retailer partner</a>
                 </div>
                 <ul class="hero-ticks">
-                    <li><i class="fas fa-circle-check"></i>Pay by UPI</li>
-                    <li><i class="fas fa-circle-check"></i>WhatsApp receipt every time</li>
-                    <li><i class="fas fa-circle-check"></i>Your own online portal</li>
+                    <li><i class="fas fa-circle-check"></i>Weekly or daily instalments</li>
+                    <li><i class="fas fa-circle-check"></i>Authorised partner showrooms</li>
+                    <li><i class="fas fa-circle-check"></i>Simple documents</li>
                 </ul>
             </div>
 
@@ -254,7 +282,7 @@
                         <div class="lc-head">
                             <div class="lc-pic" id="lcPic"></div>
                             <div>
-                                <h3 id="lcTitle">Smartphone loan</h3>
+                                <h3 id="lcTitle">Mobile phone loan</h3>
                                 <span>Weekly | 20 installments</span>
                             </div>
                         </div>
@@ -269,8 +297,8 @@
                     <div class="lc-foot"><i class="fas fa-shield-halved"></i> Next EMI: Installment 13 of 20, with the due date and a UPI QR to pay</div>
                 </div>
                 <div class="chips" role="group" aria-label="Try a sample product">
-                    <button type="button" class="chip" data-kind="phone" data-name="Smartphone loan" aria-pressed="true">Mobile phone</button>
-                    <button type="button" class="chip" data-kind="washing" data-name="Washing machine loan" aria-pressed="false">Washing machine</button>
+                    <button type="button" class="chip" data-kind="phone" data-name="Mobile phone loan" aria-pressed="true">Mobile Phone</button>
+                    <button type="button" class="chip" data-kind="washing" data-name="Home appliance loan" aria-pressed="false">Home Appliance</button>
                     <button type="button" class="chip" data-kind="jewel" data-name="Jewellery loan" aria-pressed="false">Jewellery</button>
                     <button type="button" class="chip" data-kind="furniture" data-name="Furniture loan" aria-pressed="false">Furniture</button>
                 </div>
@@ -282,10 +310,10 @@
     <!-- Trust strip -->
     <section class="trust" aria-label="About the company">
         <div class="wrap">
-            <div class="trust-item"><i class="fas fa-file-invoice"></i><div><b>GST registered</b><span>GSTIN 33BIEPP8028C3ZF</span></div></div>
-            <div class="trust-item"><i class="fas fa-location-dot"></i><div><b>Local office</b><span>Pappireddipatti, Dharmapuri</span></div></div>
+            <div class="trust-item"><i class="fab fa-whatsapp"></i><div><b>Payment confirmation on WhatsApp</b><span>Every payment is confirmed to you, and kept in your portal</span></div></div>
+            <div class="trust-item"><i class="fas fa-qrcode"></i><div><b>Pay by UPI in one scan</b><span>Your portal shows the QR with the amount already filled in</span></div></div>
             <div class="trust-item"><i class="fas fa-file-signature"></i><div><b>Terms in writing</b><span>EMI, schedule and late fee are in your agreement</span></div></div>
-            <div class="trust-item"><i class="fas fa-receipt"></i><div><b>Receipt for every payment</b><span>Sent to your WhatsApp</span></div></div>
+            <div class="trust-item"><i class="fas fa-chart-simple"></i><div><b>Your own online portal</b><span>EMI, due date, balance and payment history at any time</span></div></div>
         </div>
     </section>
 
@@ -296,13 +324,239 @@
                 <h2>What you can take home</h2>
                 <p>Choose from our partner showrooms and pay in small weekly instalments.</p>
             </div>
-            <div class="tiles" id="tiles">
-                <div class="tile" data-kind="phone"><div class="tile-pic"></div><b>Mobile phones</b></div>
-                <div class="tile" data-kind="tv"><div class="tile-pic"></div><b>TVs</b></div>
-                <div class="tile" data-kind="washing"><div class="tile-pic"></div><b>Washing machines</b></div>
-                <div class="tile" data-kind="fridge"><div class="tile-pic"></div><b>Fridges</b></div>
-                <div class="tile" data-kind="jewel"><div class="tile-pic"></div><b>Jewellery</b></div>
-                <div class="tile" data-kind="furniture"><div class="tile-pic"></div><b>Furniture</b></div>
+            <div class="cats">
+                <article class="cat">
+                    <div class="cat-pic cat-mobile">
+                        <svg viewBox="0 0 320 240" role="img" aria-label="Two smartphones" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="phBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34405e"/><stop offset="1" stop-color="#0b1222"/></linearGradient>
+<linearGradient id="phBack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F1E2B8"/><stop offset=".55" stop-color="#C9A55D"/><stop offset="1" stop-color="#8F6E2C"/></linearGradient>
+<linearGradient id="phScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22396A"/><stop offset="1" stop-color="#0F1D36"/></linearGradient>
+<radialGradient id="phGlow" cx=".5" cy=".15" r=".8"><stop offset="0" stop-color="#C5A059" stop-opacity=".45"/><stop offset="1" stop-color="#C5A059" stop-opacity="0"/></radialGradient>
+<filter id="phBlur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+</defs>
+<ellipse cx="160" cy="223" rx="118" ry="9" fill="#0F1D36" opacity=".16" filter="url(#phBlur)"/>
+<g transform="translate(46 34) rotate(-12 42 88)">
+<rect width="84" height="176" rx="16" fill="url(#phBack)"/>
+<rect x="1.5" y="1.5" width="81" height="173" rx="14.5" fill="none" stroke="#fff" stroke-opacity=".35"/>
+<rect x="8" y="8" width="38" height="38" rx="10" fill="#1b2234" opacity=".92"/>
+<g fill="#0c1020" stroke="#56628a" stroke-width="2"><circle cx="19" cy="19" r="7"/><circle cx="35" cy="19" r="7"/><circle cx="19" cy="35" r="7"/><circle cx="35" cy="35" r="7"/></g>
+<g fill="#4a5c92"><circle cx="19" cy="19" r="2.6"/><circle cx="35" cy="19" r="2.6"/><circle cx="19" cy="35" r="2.6"/><circle cx="35" cy="35" r="2.6"/></g>
+<circle cx="56" cy="17" r="3.4" fill="#FFF4CF"/>
+<path d="M14 150 q28 -26 56 0" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
+<rect x="84" y="50" width="2.5" height="22" rx="1.2" fill="#8F6E2C"/>
+</g>
+<g transform="translate(158 22)">
+<rect width="90" height="188" rx="17" fill="url(#phBody)" stroke="#4a577a" stroke-width="1.4"/>
+<rect x="5" y="5" width="80" height="178" rx="12.5" fill="url(#phScreen)"/>
+<rect x="5" y="5" width="80" height="178" rx="12.5" fill="url(#phGlow)"/>
+<circle cx="45" cy="15" r="3.6" fill="#05080f"/>
+<text x="45" y="62" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-weight="800" font-size="27" fill="#fff">10:30</text>
+<text x="45" y="77" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-weight="600" font-size="8.5" fill="#CBD5E1">Sat, 5 December</text>
+<g fill="#C5A059">
+<rect x="16" y="130" width="6" height="12" rx="1.5"/><rect x="25" y="126" width="6" height="16" rx="1.5"/><rect x="34" y="121" width="6" height="21" rx="1.5"/>
+<rect x="43" y="117" width="6" height="25" rx="1.5"/><rect x="52" y="112" width="6" height="30" rx="1.5"/>
+</g>
+<g fill="#fff" fill-opacity=".22"><rect x="61" y="108" width="6" height="34" rx="1.5"/><rect x="70" y="104" width="6" height="38" rx="1.5"/></g>
+<rect x="15" y="152" width="60" height="18" rx="9" fill="#fff" fill-opacity=".14"/>
+<text x="45" y="164.5" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-weight="700" font-size="9" fill="#fff">EMI paid  ✓</text>
+<path d="M5 60 L85 20 V5 H25 q-20 0 -20 20z" fill="#fff" opacity=".05"/>
+<rect x="-2.5" y="46" width="2.5" height="16" rx="1.2" fill="#2a3552"/><rect x="-2.5" y="70" width="2.5" height="26" rx="1.2" fill="#2a3552"/>
+</g>
+</svg>
+                        <img src="images/cat-mobile.jpg" alt="Mobile Phones" loading="lazy" onerror="this.remove()">
+                    </div>
+                    <h3>Mobile Phones</h3>
+                    <p>Smartphones for work, study and family.</p>
+                </article>
+                <article class="cat">
+                    <div class="cat-pic cat-appliance">
+                        <svg viewBox="0 0 320 240" role="img" aria-label="Refrigerator, television and washing machine" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="apSteel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FAFBFD"/><stop offset=".5" stop-color="#DDE3EC"/><stop offset="1" stop-color="#B9C3D3"/></linearGradient>
+<linearGradient id="apWash" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CBD3E0"/></linearGradient>
+<radialGradient id="apGlass" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#6E93CE"/><stop offset=".55" stop-color="#1F3A6E"/><stop offset="1" stop-color="#0B1630"/></radialGradient>
+<linearGradient id="apSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16295A"/><stop offset=".62" stop-color="#7A5F9A"/><stop offset="1" stop-color="#E2B66A"/></linearGradient>
+<linearGradient id="apTv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2338"/><stop offset="1" stop-color="#05080f"/></linearGradient>
+<filter id="apBlur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+</defs>
+<ellipse cx="160" cy="224" rx="132" ry="9" fill="#0F1D36" opacity=".16" filter="url(#apBlur)"/>
+<!-- fridge -->
+<rect x="22" y="28" width="82" height="186" rx="9" fill="url(#apSteel)" stroke="#AAB4C6"/>
+<rect x="22" y="90" width="82" height="3" fill="#8D98AC" opacity=".7"/>
+<rect x="92" y="52" width="5" height="30" rx="2.5" fill="#7A8498"/><rect x="92" y="106" width="5" height="52" rx="2.5" fill="#7A8498"/>
+<rect x="28" y="34" width="6" height="174" rx="3" fill="#fff" opacity=".55"/>
+<circle cx="50" cy="60" r="3" fill="#C5A059"/>
+<rect x="30" y="214" width="10" height="5" rx="2" fill="#5b6578"/><rect x="86" y="214" width="10" height="5" rx="2" fill="#5b6578"/>
+<!-- TV (wall mounted) -->
+<rect x="120" y="26" width="178" height="100" rx="6" fill="url(#apTv)" stroke="#2c3550"/>
+<rect x="125" y="31" width="168" height="90" rx="3" fill="url(#apSky)"/>
+<circle cx="236" cy="82" r="14" fill="#FFE7A8" opacity=".95"/>
+<path d="M125 121 V100 L158 70 L184 94 L214 62 L252 104 L276 84 L293 100 V121z" fill="#0F1D36" opacity=".92"/>
+<path d="M125 121 V108 L152 88 L176 108 L200 92 L226 112 L250 98 L293 116 V121z" fill="#1A2E52"/>
+<path d="M125 31 H228 L170 121 H125z" fill="#fff" opacity=".07"/>
+<circle cx="209" cy="123.5" r="1.4" fill="#C5A059"/>
+<!-- washing machine -->
+<rect x="176" y="136" width="96" height="80" rx="9" fill="url(#apWash)" stroke="#AAB4C6"/>
+<rect x="176" y="136" width="96" height="17" rx="9" fill="#E6EBF3"/>
+<rect x="176" y="148" width="96" height="2" fill="#AAB4C6"/>
+<circle cx="192" cy="145" r="4.2" fill="#C5A059"/><rect x="204" y="141" width="26" height="8" rx="2" fill="#0F1D36"/>
+<rect x="206" y="143.2" width="14" height="3.6" rx="1.2" fill="#6FD3A6"/>
+<circle cx="256" cy="145" r="3" fill="#8D98AC"/>
+<circle cx="224" cy="184" r="27" fill="#B7C1D3"/>
+<circle cx="224" cy="184" r="22" fill="url(#apGlass)"/>
+<path d="M208 176 a18 18 0 0 1 22 -10" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+<path d="M212 192 q12 8 24 -2" fill="none" stroke="#8FB1E6" stroke-opacity=".5" stroke-width="2"/>
+<rect x="184" y="216" width="12" height="5" rx="2" fill="#5b6578"/><rect x="252" y="216" width="12" height="5" rx="2" fill="#5b6578"/>
+</svg>
+                        <img src="images/cat-appliance.jpg" alt="Home Appliances" loading="lazy" onerror="this.remove()">
+                    </div>
+                    <h3>Home Appliances</h3>
+                    <p>Television, washing machine, refrigerator and more.</p>
+                </article>
+                <article class="cat">
+                    <div class="cat-pic cat-jewellery">
+                        <svg viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Gold necklace, bangles, jhumka earrings and ring on a velvet display" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="jwGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3C8"/><stop offset=".28" stop-color="#E9C46A"/><stop offset=".55" stop-color="#B8862F"/><stop offset=".78" stop-color="#F3D98B"/><stop offset="1" stop-color="#8A601E"/></linearGradient>
+<linearGradient id="jwGoldH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9C6F22"/><stop offset=".35" stop-color="#FFEFB8"/><stop offset=".6" stop-color="#D9AC4F"/><stop offset="1" stop-color="#8A601E"/></linearGradient>
+<linearGradient id="jwVel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2E4C86"/><stop offset=".6" stop-color="#18294D"/><stop offset="1" stop-color="#0C172E"/></linearGradient>
+<linearGradient id="jwTray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F3563"/><stop offset="1" stop-color="#0A1328"/></linearGradient>
+<radialGradient id="jwRuby" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#FF9A9A"/><stop offset=".45" stop-color="#C8283A"/><stop offset="1" stop-color="#6B0E1C"/></radialGradient>
+<radialGradient id="jwPearl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".7" stop-color="#EDE6D8"/><stop offset="1" stop-color="#C9BFAA"/></radialGradient>
+<radialGradient id="jwGlow" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#FFF2C4" stop-opacity=".95"/><stop offset="1" stop-color="#FFF2C4" stop-opacity="0"/></radialGradient>
+<filter id="jwBlur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+</defs>
+<rect width="320" height="240" fill="#F6E9C8"/>
+<circle cx="160" cy="130" r="150" fill="url(#jwGlow)"/>
+<!-- velvet ledge -->
+<rect x="-10" y="208" width="340" height="40" fill="url(#jwTray)"/>
+<rect x="-10" y="207" width="340" height="2.2" fill="url(#jwGoldH)"/>
+<!-- bust on plinth with layered necklaces -->
+<g transform="translate(160 208) scale(1.14) translate(-160 -208)">
+<ellipse cx="160" cy="224" rx="78" ry="5" fill="#000" opacity=".35" filter="url(#jwBlur)"/>
+<rect x="98" y="204" width="124" height="6" rx="3" fill="url(#jwGoldH)"/>
+<path d="M98 204 C98 184 106 172 128 164 L146 157 C147 150 147 144 146 134 L146 116 C146 108 152 104 160 104 C168 104 174 108 174 116 L174 134 C173 144 173 150 174 157 L192 164 C214 172 222 184 222 204 Z" fill="url(#jwVel)"/>
+<path d="M105 200 C105 186 112 177 130 170" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="3" stroke-linecap="round"/>
+<path d="M153 110 C152 120 152 128 153 140" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="3" stroke-linecap="round"/>
+<g fill="none" stroke="url(#jwGold)" stroke-linecap="round">
+<path d="M147 128 Q160 150 173 128" stroke-width="3.2" stroke-dasharray="3.6 1.6"/>
+<path d="M145 138 Q160 176 175 138" stroke-width="3.4" stroke-dasharray="4.2 1.6"/>
+<path d="M141 150 Q160 212 179 150" stroke-width="3.6" stroke-dasharray="4.8 1.6"/>
+</g>
+<g transform="translate(160 184)">
+<circle r="13" fill="url(#jwGold)"/>
+<circle r="11" fill="none" stroke="#7A5418" stroke-width="1.2" stroke-dasharray="1.6 2.2"/>
+<circle r="7.4" fill="#B8862F"/>
+<circle r="5.6" fill="url(#jwRuby)"/>
+<path d="M-3 -2 q1.4 -3 4 -3" stroke="#fff" stroke-opacity=".8" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+<circle cx="-17" cy="-1" r="2.6" fill="url(#jwPearl)"/><circle cx="17" cy="-1" r="2.6" fill="url(#jwPearl)"/>
+</g>
+</g>
+<!-- bangles stack -->
+<g transform="translate(58 140) scale(1.1)" fill="none">
+<ellipse cx="0" cy="38" rx="31" ry="11" stroke="url(#jwGoldH)" stroke-width="5.6"/>
+<ellipse cx="0" cy="30" rx="31" ry="11" stroke="url(#jwGold)" stroke-width="5.6"/>
+<ellipse cx="0" cy="22" rx="31" ry="11" stroke="url(#jwGoldH)" stroke-width="5.6"/>
+<ellipse cx="0" cy="22" rx="31" ry="11" stroke="url(#jwRuby)" stroke-width="2" stroke-dasharray="1.2 5" stroke-linecap="round"/>
+<ellipse cx="0" cy="14" rx="31" ry="11" stroke="url(#jwGold)" stroke-width="5.6"/>
+<ellipse cx="0" cy="6" rx="31" ry="11" stroke="url(#jwGoldH)" stroke-width="5.6"/>
+<ellipse cx="0" cy="6" rx="31" ry="11" stroke="#7A5418" stroke-width="1.2" stroke-dasharray="1.4 3" opacity=".7"/>
+<path d="M-24 36 q10 8 24 8" stroke="#fff" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<!-- jhumka earrings -->
+<defs><g id="jwJh">
+<circle r="8.5" fill="url(#jwGold)"/><circle r="3.6" fill="url(#jwRuby)"/>
+<path d="M0 8 v6" stroke="url(#jwGold)" stroke-width="2.6"/>
+<path d="M-15 38 Q-15 16 0 16 Q15 16 15 38 Z" fill="url(#jwGold)"/>
+<path d="M-15 38 q3.75 7 7.5 0 q3.75 7 7.5 0 q3.75 7 7.5 0 q3.75 7 7.5 0" fill="url(#jwGoldH)"/>
+<path d="M-9 36 Q-9 22 0 21" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="0" cy="26" r="2.4" fill="url(#jwRuby)"/><circle cx="-6" cy="31" r="1.7" fill="#7A5418" opacity=".6"/><circle cx="6" cy="31" r="1.7" fill="#7A5418" opacity=".6"/>
+<circle cx="-9" cy="49" r="3" fill="url(#jwPearl)"/><circle cx="0" cy="52" r="3" fill="url(#jwPearl)"/><circle cx="9" cy="49" r="3" fill="url(#jwPearl)"/>
+</g></defs>
+<use href="#jwJh" transform="translate(236 50) scale(1.25)"/>
+<use href="#jwJh" transform="translate(282 50) scale(1.25)"/>
+<!-- ring with diamond -->
+<g transform="translate(262 184) scale(1.15)">
+<ellipse rx="19" ry="9.5" fill="none" stroke="url(#jwGoldH)" stroke-width="5.4"/>
+<path d="M-9 -9 h18 l-4 -9 h-10z" fill="url(#jwGold)"/>
+<path d="M-6 -10 l6 -10 l6 10z" fill="#EAF4FF"/><path d="M-6 -10 h12 l-6 -3z" fill="#B9D4F2"/><path d="M0 -20 l-2 6 h4z" fill="#fff"/>
+</g>
+<!-- sparkles -->
+<g fill="#FFF8DC" stroke="#E9C46A" stroke-width=".6">
+<path d="M30 70 l2.6 7 l7 2.6 l-7 2.6 l-2.6 7 l-2.6 -7 l-7 -2.6 l7 -2.6z"/>
+<path d="M214 56 l2 5.4 l5.4 2 l-5.4 2 l-2 5.4 l-2 -5.4 l-5.4 -2 l5.4 -2z"/>
+<path d="M106 78 l1.6 4.2 l4.2 1.6 l-4.2 1.6 l-1.6 4.2 l-1.6 -4.2 l-4.2 -1.6 l4.2 -1.6z"/>
+<path d="M232 160 l1.6 4.2 l4.2 1.6 l-4.2 1.6 l-1.6 4.2 l-1.6 -4.2 l-4.2 -1.6 l4.2 -1.6z"/>
+</g>
+</svg>
+                        <img src="images/cat-jewellery.jpg" alt="Jewellery" loading="lazy" onerror="this.remove()">
+                    </div>
+                    <h3>Jewellery</h3>
+                    <p>Gold jewellery for weddings and family occasions.</p>
+                </article>
+                <article class="cat">
+                    <div class="cat-pic cat-furniture">
+                        <svg viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Living room with sofa, wardrobe and lamp" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="fuWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F7FC"/><stop offset="1" stop-color="#DCE5F2"/></linearGradient>
+<linearGradient id="fuFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CFA774"/><stop offset="1" stop-color="#A97D4B"/></linearGradient>
+<linearGradient id="fuBack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A5A98"/><stop offset="1" stop-color="#22396A"/></linearGradient>
+<linearGradient id="fuCush" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A6DAE"/><stop offset="1" stop-color="#34538C"/></linearGradient>
+<linearGradient id="fuArm" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2A4678"/><stop offset=".5" stop-color="#3B5E9C"/><stop offset="1" stop-color="#22396A"/></linearGradient>
+<linearGradient id="fuGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6E3A8"/><stop offset=".5" stop-color="#D2A850"/><stop offset="1" stop-color="#8F6A25"/></linearGradient>
+<linearGradient id="fuWood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#B98A55"/><stop offset=".5" stop-color="#9A6F3E"/><stop offset="1" stop-color="#7A5430"/></linearGradient>
+<linearGradient id="fuSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9DB9E6"/><stop offset="1" stop-color="#F1DDAF"/></linearGradient>
+<radialGradient id="fuGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFE9A8" stop-opacity=".75"/><stop offset="1" stop-color="#FFE9A8" stop-opacity="0"/></radialGradient>
+<filter id="fuBlur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+</defs>
+<!-- room -->
+<rect width="320" height="240" fill="url(#fuWall)"/>
+<rect y="168" width="320" height="72" fill="url(#fuFloor)"/>
+<rect y="164" width="320" height="5" fill="#fff" opacity=".9"/>
+<g stroke="#7A5430" stroke-opacity=".22" stroke-width="1"><path d="M0 184 H320 M0 200 H320 M0 218 H320"/><path d="M60 169 V184 M170 184 V200 M250 169 V184 M100 200 V218 M220 200 V218"/></g>
+<!-- rug -->
+<ellipse cx="170" cy="204" rx="104" ry="15" fill="#F4EBD6"/>
+<ellipse cx="170" cy="204" rx="104" ry="15" fill="none" stroke="#C5A059" stroke-width="2"/>
+<ellipse cx="170" cy="204" rx="88" ry="11" fill="none" stroke="#C5A059" stroke-width="1" stroke-dasharray="3 4"/>
+<!-- picture on wall -->
+<rect x="128" y="30" width="86" height="56" rx="3" fill="url(#fuGold)"/>
+<rect x="133" y="35" width="76" height="46" fill="url(#fuSky)"/>
+<circle cx="188" cy="52" r="7" fill="#FFF2C4"/>
+<path d="M133 81 V66 L153 50 L168 62 L184 46 L209 68 V81z" fill="#2B4478"/><path d="M133 81 V72 L150 62 L170 74 L190 60 L209 74 V81z" fill="#1A2E52"/>
+<!-- wardrobe -->
+<rect x="24" y="44" width="72" height="124" rx="3" fill="url(#fuWood)"/>
+<rect x="21" y="40" width="78" height="8" rx="2" fill="#7A5430"/>
+<rect x="30" y="54" width="29" height="100" rx="2" fill="none" stroke="#6A4828" stroke-opacity=".6" stroke-width="1.6"/><rect x="61" y="54" width="29" height="100" rx="2" fill="none" stroke="#6A4828" stroke-opacity=".6" stroke-width="1.6"/>
+<rect x="36" y="64" width="17" height="38" rx="1.5" fill="#fff" opacity=".07"/><rect x="67" y="64" width="17" height="38" rx="1.5" fill="#fff" opacity=".07"/>
+<rect x="55" y="96" width="3.4" height="22" rx="1.7" fill="url(#fuGold)"/><rect x="62" y="96" width="3.4" height="22" rx="1.7" fill="url(#fuGold)"/>
+<rect x="30" y="166" width="8" height="5" fill="#5E4023"/><rect x="82" y="166" width="8" height="5" fill="#5E4023"/>
+<!-- sofa -->
+<ellipse cx="174" cy="190" rx="86" ry="7" fill="#0F1D36" opacity=".3" filter="url(#fuBlur)"/>
+<rect x="104" y="98" width="148" height="56" rx="17" fill="url(#fuBack)"/>
+<rect x="111" y="104" width="64" height="44" rx="11" fill="url(#fuCush)"/><rect x="181" y="104" width="64" height="44" rx="11" fill="url(#fuCush)"/>
+<g stroke="#fff" stroke-opacity=".16" stroke-width="1.6" fill="none"><rect x="111" y="104" width="64" height="44" rx="11"/><rect x="181" y="104" width="64" height="44" rx="11"/></g>
+<g fill="#1F355F"><circle cx="131" cy="118" r="2.2"/><circle cx="155" cy="118" r="2.2"/><circle cx="143" cy="132" r="2.2"/><circle cx="201" cy="118" r="2.2"/><circle cx="225" cy="118" r="2.2"/><circle cx="213" cy="132" r="2.2"/></g>
+<rect x="94" y="120" width="28" height="52" rx="13" fill="url(#fuArm)"/><rect x="234" y="120" width="28" height="52" rx="13" fill="url(#fuArm)"/>
+<rect x="114" y="138" width="128" height="30" rx="10" fill="url(#fuCush)"/>
+<path d="M178 140 v26" stroke="#22396A" stroke-opacity=".6" stroke-width="2"/>
+<path d="M120 142 q58 -4 116 0" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="1.6"/>
+<rect x="104" y="166" width="148" height="9" rx="4" fill="#1F355F"/>
+<g fill="url(#fuWood)"><path d="M108 174 h9 l-2 12 h-5z"/><path d="M239 174 h9 l-2 12 h-5z"/></g>
+<g transform="translate(118 128) rotate(-10)"><rect width="30" height="30" rx="8" fill="url(#fuGold)"/><path d="M5 15 h20 M15 5 v20" stroke="#fff" stroke-opacity=".4" stroke-width="1.2" stroke-dasharray="2 3"/></g>
+<g transform="translate(208 130) rotate(8)"><rect width="28" height="28" rx="8" fill="#FBF6EA"/><path d="M4 14 h20" stroke="#C5A059" stroke-width="1.6"/><path d="M4 9 h20 M4 19 h20" stroke="#C5A059" stroke-width="1" stroke-opacity=".6"/></g>
+<!-- side table + lamp -->
+<circle cx="285" cy="104" r="34" fill="url(#fuGlow)"/>
+<path d="M270 98 l5 -22 h20 l5 22z" fill="#FFF2CC"/><path d="M276 76 h18 l3 10 h-24z" fill="#fff" opacity=".55"/>
+<rect x="283.5" y="98" width="3" height="40" rx="1.5" fill="url(#fuGold)"/>
+<ellipse cx="285" cy="140" rx="19" ry="4.6" fill="url(#fuWood)"/>
+<path d="M270 142 l-4 28 M300 142 l4 28 M285 144 v26" stroke="#6A4828" stroke-width="3" stroke-linecap="round"/>
+</svg>
+                        <img src="images/cat-furniture.jpg" alt="Furniture" loading="lazy" onerror="this.remove()">
+                    </div>
+                    <h3>Furniture</h3>
+                    <p>Sofas, beds, wardrobes and dining sets for your home.</p>
+                </article>
             </div>
         </div>
     </section>
@@ -315,10 +569,10 @@
                 <p>Choose what you need. Repay in instalments that fit your weekly income.</p>
             </div>
             <div class="offer-grid">
-                <article class="offer lead-offer">
+                <article class="offer">
                     <div class="ic"><i class="fas fa-mobile-screen-button"></i></div>
                     <h3>Credit Vault</h3>
-                    <p>Buy a smartphone, home appliance or furniture from our partner showrooms and pay for it in easy weekly instalments.</p>
+                    <p>Buy a mobile phone, home appliance, jewellery or furniture from our partner showrooms and pay for it in easy weekly instalments.</p>
                     <ul>
                         <li>Take the product home on day one</li>
                         <li>Fixed weekly EMI, no surprises</li>
@@ -363,6 +617,52 @@
             </div>
         </div>
     </section>
+
+    <!-- FAQ -->
+    <section class="sec faq" id="faq">
+        <div class="wrap faq-inner">
+            <div class="faq-side">
+                <h2>Questions you may have</h2>
+                <p>Clear answers before you sign. Still unsure? We are happy to explain.</p>
+                <a href="https://wa.me/919486886293" target="_blank" rel="noopener" class="btn btn-navy"><i class="fab fa-whatsapp"></i> Ask us on WhatsApp</a>
+            </div>
+            <div class="faq-list">
+                <details class="faq-item">
+                    <summary>What is Credit Vault?</summary>
+                    <p>Credit Vault is product financing. You choose a mobile phone, home appliance, jewellery or furniture at one of our partner showrooms, pay a part of the price at the showroom, and repay the rest in fixed weekly instalments (EMI).</p>
+                </details>
+                <details class="faq-item">
+                    <summary>What is a Personal Loan?</summary>
+                    <p>A Personal Loan is money for an urgent need, repaid in small daily or weekly instalments. The schedule is agreed in writing before you take the loan.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>Which documents do I need?</summary>
+                    <p>An identity proof and an address proof, and your signature on the loan agreement. Our partner showroom or our team will guide you.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>How do I pay my EMI?</summary>
+                    <p>Log in to your portal and tap Pay via UPI. The amount (your EMI and any late fee due) is already filled in, so you only scan or confirm. The amount can include a few paise as a payment reference, so please pay exactly the amount shown. You can also pay our authorised collector.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>How do I log in, and where do I see my payments?</summary>
+                    <p>Use Secure Login with your registered mobile number. Your login details are sent to your WhatsApp when your loan starts. The portal shows your EMI, due date, balance and every payment made.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>What happens if I miss an EMI?</summary>
+                    <p>A late fee applies for each missed instalment, as written in your loan agreement and our Repayment Policy. For a financed mobile phone, the phone may be locked until the dues are paid, as agreed in your loan agreement. It is unlocked after you pay. If you have a problem paying, please call us before the due date.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>Can I close my loan early?</summary>
+                    <p>Yes. A Credit Vault loan can be closed early. Contact us for the exact closing amount on the day you want to close.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>How can my shop become a partner?</summary>
+                    <p>Fill in the Partner Enquiry Form on this page or call us. Our team verifies your showroom, creates your secure partner login, and you can start Credit Vault loans for your customers.</p>
+                </details>
+            </div>
+        </div>
+    </section>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is Credit Vault?", "acceptedAnswer": {"@type": "Answer", "text": "Credit Vault is product financing. You choose a mobile phone, home appliance, jewellery or furniture at one of our partner showrooms, pay a part of the price at the showroom, and repay the rest in fixed weekly instalments (EMI)."}}, {"@type": "Question", "name": "What is a Personal Loan?", "acceptedAnswer": {"@type": "Answer", "text": "A Personal Loan is money for an urgent need, repaid in small daily or weekly instalments. The schedule is agreed in writing before you take the loan."}}, {"@type": "Question", "name": "Which documents do I need?", "acceptedAnswer": {"@type": "Answer", "text": "An identity proof and an address proof, and your signature on the loan agreement. Our partner showroom or our team will guide you."}}, {"@type": "Question", "name": "How do I pay my EMI?", "acceptedAnswer": {"@type": "Answer", "text": "Log in to your portal and tap Pay via UPI. The amount (your EMI and any late fee due) is already filled in, so you only scan or confirm. The amount can include a few paise as a payment reference, so please pay exactly the amount shown. You can also pay our authorised collector."}}, {"@type": "Question", "name": "How do I log in, and where do I see my payments?", "acceptedAnswer": {"@type": "Answer", "text": "Use Secure Login with your registered mobile number. Your login details are sent to your WhatsApp when your loan starts. The portal shows your EMI, due date, balance and every payment made."}}, {"@type": "Question", "name": "What happens if I miss an EMI?", "acceptedAnswer": {"@type": "Answer", "text": "A late fee applies for each missed instalment, as written in your loan agreement and our Repayment Policy. For a financed mobile phone, the phone may be locked until the dues are paid, as agreed in your loan agreement. It is unlocked after you pay. If you have a problem paying, please call us before the due date."}}, {"@type": "Question", "name": "Can I close my loan early?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. A Credit Vault loan can be closed early. Contact us for the exact closing amount on the day you want to close."}}, {"@type": "Question", "name": "How can my shop become a partner?", "acceptedAnswer": {"@type": "Answer", "text": "Fill in the Partner Enquiry Form on this page or call us. Our team verifies your showroom, creates your secure partner login, and you can start Credit Vault loans for your customers."}}]}</script>
 
     <!-- Existing customers -->
     <section class="customer" aria-label="Existing customers">
@@ -476,11 +776,8 @@
 
     <script src="product-icons.js"></script>
     <script>
-        // Product pictures: tiles and the sample card
+        // Product picture on the sample card
         (function () {
-            document.querySelectorAll('.tile').forEach(function (t) {
-                t.querySelector('.tile-pic').innerHTML = window.vfcIconByKind(t.dataset.kind, 64);
-            });
             var pic = document.getElementById('lcPic'), title = document.getElementById('lcTitle');
             function show(btn) {
                 pic.innerHTML = window.vfcIconByKind(btn.dataset.kind, 52);
